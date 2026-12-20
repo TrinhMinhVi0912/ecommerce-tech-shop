@@ -8,8 +8,8 @@ import org.springframework.security.web.authentication.WebAuthenticationDetailsS
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
-import com.trinhminhvi.techshop.user.entity.User;
-import com.trinhminhvi.techshop.user.repository.UserRepository;
+import com.trinhminhvi.techshop.features.user.entity.User;
+import com.trinhminhvi.techshop.features.user.repository.UserRepository;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

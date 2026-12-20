@@ -7,7 +7,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
-import com.trinhminhvi.techshop.user.entity.User;
+import com.trinhminhvi.techshop.features.user.entity.User;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

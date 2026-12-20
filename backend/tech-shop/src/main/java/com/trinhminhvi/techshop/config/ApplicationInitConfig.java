@@ -7,10 +7,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
-import com.trinhminhvi.techshop.user.entity.Role;
-import com.trinhminhvi.techshop.user.entity.User;
-import com.trinhminhvi.techshop.user.repository.RoleRepository;
-import com.trinhminhvi.techshop.user.repository.UserRepository;
+import com.trinhminhvi.techshop.features.user.entity.Role;
+import com.trinhminhvi.techshop.features.user.entity.User;
+import com.trinhminhvi.techshop.features.user.repository.RoleRepository;
+import com.trinhminhvi.techshop.features.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 

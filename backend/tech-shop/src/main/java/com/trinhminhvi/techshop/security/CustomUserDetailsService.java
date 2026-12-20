@@ -5,8 +5,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.stereotype.Service;
 
-import com.trinhminhvi.techshop.user.entity.User;
-import com.trinhminhvi.techshop.user.repository.UserRepository;
+import com.trinhminhvi.techshop.features.user.entity.User;
+import com.trinhminhvi.techshop.features.user.repository.UserRepository;
 
 import lombok.RequiredArgsConstructor;
 
