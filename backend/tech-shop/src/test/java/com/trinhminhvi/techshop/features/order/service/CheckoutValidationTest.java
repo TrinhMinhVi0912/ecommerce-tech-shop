@@ -158,7 +158,7 @@ class CheckoutValidationTest {
     @Test
     void checkoutNormalizesCouponCode() {
         prepareCart(2, 1);
-        request.setCouponCode("  sale  ");
+        request.setCouponCode("  sAlE  ");
         when(coupons.findByCodeForUpdate("SALE")).thenReturn(Optional.empty());
         var error = assertThrows(RuntimeException.class, () -> service.checkout("user-1", request));
         assertEquals("Mã giảm giá không tồn tại", error.getMessage());
