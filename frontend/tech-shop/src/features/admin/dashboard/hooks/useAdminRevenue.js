@@ -1,4 +1,4 @@
-// src/features/admin/hooks/useAdminRevenue.js
+// src/features/admin/dashboard/hooks/useAdminRevenue.js
 import { useEffect, useState, useCallback } from "react";
 import adminApi from "../api/dashBoardApi";
 
