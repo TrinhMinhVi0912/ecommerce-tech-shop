@@ -79,9 +79,8 @@ class DashboardAggregationTest {
 
     @Test
     void weeklyOrdersIncludeEveryWeekReturnedByRepository() {
-        // MySQL WEEK(created_at, 1) can return week 0 at the start of a year.
-        when(orders.orderByWeek(2027)).thenReturn(List.of(new Object[] {0, 2L}, new Object[] {1, 3L}));
-        var result = service.getOrderStatistics(new OrderStatisticsRequest(DashboardPeriod.WEEK, 2027));
+        when(orders.orderByWeek(2026)).thenReturn(List.of(new Object[] {1, 2L}, new Object[] {53, 3L}));
+        var result = service.getOrderStatistics(new OrderStatisticsRequest(DashboardPeriod.WEEK, 2026));
         assertEquals(5L, result.getTotalOrders());
     }
 

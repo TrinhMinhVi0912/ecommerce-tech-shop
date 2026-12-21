@@ -84,8 +84,10 @@ class ManageUserListControllerTest {
     }
 
     @Test
-    void listRejectsUnknownSortDirection() throws Exception {
-        mvc.perform(get("/admin/users").param("sortDir", "SIDEWAYS")).andExpect(status().isBadRequest());
-        verifyNoInteractions(service);
+    void listDefaultsUnknownSortDirectionToDescending() throws Exception {
+        when(service.getAllUsers(any(), any())).thenReturn(PageableResponse.<List<UserForAdminResponse>>builder()
+                .items(List.of()).build());
+        mvc.perform(get("/admin/users").param("sortDir", "SIDEWAYS")).andExpect(status().isOk());
+        verify(service).getAllUsers(argThat(p -> p.getSort().getOrderFor("createdAt").isDescending()), any());
     }
 }

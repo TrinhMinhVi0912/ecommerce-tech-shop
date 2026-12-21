@@ -9,6 +9,11 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
+import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -29,13 +34,25 @@ import com.trinhminhvi.techshop.features.product.dto.response.ProductResponse;
 import com.trinhminhvi.techshop.features.product.service.ProductService;
 
 class ProductControllerTest {
+    private static ValidatorFactory validatorFactory;
+
+    @BeforeAll
+    static void openValidator() {
+        validatorFactory = Validation.buildDefaultValidatorFactory();
+    }
+
+    @AfterAll
+    static void closeValidator() {
+        validatorFactory.close();
+    }
     private ProductService service;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         service = mock(ProductService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ProductUserController(service), new ProductAdminController(service))
+        mvc = MockMvcBuilders.standaloneSetup(new ProductUserController(service),
+                new ProductAdminController(service, new ObjectMapper(), validatorFactory.getValidator()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -98,7 +115,7 @@ class ProductControllerTest {
     @Test
     void compareRequiresSecondId() throws Exception {
         mvc.perform(get("/products/compare").param("productId1", "1"))
-                .andExpect(status().isInternalServerError());
+                .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
 
@@ -147,12 +164,20 @@ class ProductControllerTest {
         return new MockMultipartFile("product", "", MediaType.TEXT_PLAIN_VALUE, json.getBytes(StandardCharsets.UTF_8));
     }
 
+    private String validProduct(String name, boolean update) {
+        return """
+                {"name":"%s","description":"Example","basePrice":100,"brandId":1,"categoryId":2,
+                 "%s":%s,"variants":[{"price":100,"stock":2,
+                 "attributes":[{"attributeName":"RAM","attributeValue":"16GB"}]}]}
+                """.formatted(name, update ? "thumbnail" : "thumbnailIndex", update ? "\"new_0\"" : "0");
+    }
+
     // POST /admin/products
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void createPassesProductAndOptionalImage(boolean withImage) throws Exception {
         when(service.createProduct(any(), any())).thenReturn(ProductDetailForAdminResponse.builder().isActive(true).build());
-        var request = multipart("/admin/products").file(productPart("{\"name\":\"Laptop\"}"));
+        var request = multipart("/admin/products").file(productPart(validProduct("Laptop", false)));
         if (withImage) {
             request.file(new MockMultipartFile("images", "sample.png", "image/png", new byte[] {1, 2}));
         }
@@ -164,7 +189,7 @@ class ProductControllerTest {
     @Test
     void createReturnsServiceError() throws Exception {
         when(service.createProduct(any(), any())).thenThrow(new RuntimeException("Cannot create"));
-        mvc.perform(multipart("/admin/products").file(productPart("{\"name\":\"Laptop\"}")))
+        mvc.perform(multipart("/admin/products").file(productPart(validProduct("Laptop", false))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.message").value("Cannot create"));
     }
 
@@ -174,7 +199,7 @@ class ProductControllerTest {
     void updatePassesProductAndId(String name) throws Exception {
         when(service.updateProduct(eq(3), any(), any())).thenReturn(ProductDetailForAdminResponse.builder().isActive(true).build());
         mvc.perform(multipart(HttpMethod.PUT, "/admin/products/{id}", 3)
-                .file(productPart("{\"name\":\"" + name + "\"}")))
+                .file(productPart(validProduct(name, true))))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.success").value(true));
         verify(service).updateProduct(eq(3), argThat(r -> name.equals(r.getName())), any());
     }
@@ -182,7 +207,7 @@ class ProductControllerTest {
     @Test
     void updateReturnsServiceError() throws Exception {
         when(service.updateProduct(eq(99), any(), any())).thenThrow(new RuntimeException("Product not found"));
-        mvc.perform(multipart(HttpMethod.PUT, "/admin/products/{id}", 99).file(productPart("{\"name\":\"Laptop\"}")))
+        mvc.perform(multipart(HttpMethod.PUT, "/admin/products/{id}", 99).file(productPart(validProduct("Laptop", true))))
                 .andExpect(status().isBadRequest());
     }
 

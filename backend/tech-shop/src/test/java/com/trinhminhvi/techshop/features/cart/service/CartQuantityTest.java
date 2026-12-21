@@ -138,6 +138,25 @@ class CartQuantityTest {
     }
 
     @Test
+    void updateRejectsMissingQuantity() {
+        when(items.findById(4)).thenReturn(Optional.of(item));
+        var error = assertThrows(RuntimeException.class,
+                () -> service.updateCartItem("user-1", 4, UpdateCartItemRequest.builder().build()));
+        assertEquals("Quantity must be zero or greater", error.getMessage());
+        assertEquals(2, item.getQuantity());
+        verify(items, never()).save(any());
+    }
+
+    @Test
+    void addRejectsMissingQuantity() {
+        when(variants.findById(3)).thenReturn(Optional.of(variant));
+        var error = assertThrows(RuntimeException.class,
+                () -> service.addCartItem("user-1", AddCartItemRequest.builder().variantId(3).build()));
+        assertEquals("Quantity must be greater than 0", error.getMessage());
+        verifyNoInteractions(carts, items);
+    }
+
+    @Test
     void updateReportsMissingItem() {
         when(items.findById(4)).thenReturn(Optional.empty());
         var error = assertThrows(RuntimeException.class,

@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 import java.util.Optional;
+import java.util.List;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -61,6 +62,7 @@ class CategoryHierarchyTest {
         var grandchild = Category.builder().categoryId(3).category(child).build();
         when(categories.findById(1)).thenReturn(Optional.of(root));
         when(categories.findById(3)).thenReturn(Optional.of(grandchild));
+        when(categories.findAllCategoryIdsByParentId(1)).thenReturn(List.of(1, 2, 3));
         var request = UpdateCategoryRequest.builder().name("Root").parentId(3).build();
         var error = assertThrows(RuntimeException.class, () -> service.updateCategory(1, request));
         assertEquals("Category cannot be a child of its own subcategory.", error.getMessage());

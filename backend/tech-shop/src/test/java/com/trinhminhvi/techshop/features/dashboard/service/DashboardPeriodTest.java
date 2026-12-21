@@ -58,7 +58,7 @@ class DashboardPeriodTest {
         var request = TopProductRequest.builder().type(DashboardPeriod.MONTH).year(2024).month(2).build();
         service.getTopSellingProducts(request);
         verify(items).findTopSellingProducts(LocalDateTime.of(2024, 2, 1, 0, 0),
-                LocalDateTime.of(2024, 2, 29, 23, 59, 59));
+                LocalDateTime.of(2024, 3, 1, 0, 0));
     }
 
     @Test
@@ -66,6 +66,6 @@ class DashboardPeriodTest {
         var request = TopProductRequest.builder().type(DashboardPeriod.QUARTER).year(2026).quarter(4).build();
         service.getTopSellingProducts(request);
         verify(items).findTopSellingProducts(LocalDateTime.of(2026, 10, 1, 0, 0),
-                LocalDateTime.of(2026, 12, 31, 23, 59, 59));
+                LocalDateTime.of(2027, 1, 1, 0, 0));
     }
 }

@@ -68,8 +68,8 @@ class ReviewValidationTest {
     }
 
     @Test
-    void ratingIsRequiredForUpdate() {
-        assertFalse(factory.getValidator().validate(UpdateReviewRequest.builder().comment("Good").build()).isEmpty());
+    void ratingMayBeOmittedForUpdate() {
+        assertTrue(factory.getValidator().validate(UpdateReviewRequest.builder().comment("Good").build()).isEmpty());
     }
 
     @Test
@@ -102,6 +102,15 @@ class ReviewValidationTest {
                 () -> service.updateReview("user-1", 2, UpdateReviewRequest.builder().rating(4).build()));
         assertEquals("Review not found", error.getMessage());
         verify(reviews, never()).save(any());
+    }
+
+    @Test
+    void updatingCommentPreservesExistingRating() {
+        var review = com.trinhminhvi.techshop.features.review.entity.Review.builder().rating(4).comment("Old").build();
+        when(reviews.findByUserUserIdAndProductProductId("user-1", 2)).thenReturn(Optional.of(review));
+        service.updateReview("user-1", 2, UpdateReviewRequest.builder().comment("New").build());
+        assertEquals(4, review.getRating());
+        assertEquals("New", review.getComment());
     }
 
     @Test

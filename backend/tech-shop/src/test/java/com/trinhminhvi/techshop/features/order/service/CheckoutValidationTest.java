@@ -93,9 +93,11 @@ class CheckoutValidationTest {
     private void prepareCart(int stock, int quantity) {
         var cart = Cart.builder().cartId(3).user(user).build();
         var product = Product.builder().name("Laptop").build();
-        var variant = ProductVariant.builder().product(product).stock(stock).price(BigDecimal.valueOf(100)).build();
+        var variant = ProductVariant.builder().variantId(3).product(product).sku("SKU-3")
+                .variantAttributes(List.of()).stock(stock).price(BigDecimal.valueOf(100)).build();
         var item = CartItem.builder().cartItemId(1).cart(cart).productVariant(variant).quantity(quantity).build();
-        when(carts.findByUser(user)).thenReturn(Optional.of(cart));
+        when(carts.findCartIdByUser(user)).thenReturn(Optional.of(3));
+        when(variants.findAllByIdForUpdate(List.of(3))).thenReturn(List.of(variant));
         when(cartItems.findCheckoutItems(3, List.of(1))).thenReturn(List.of(item));
     }
 
@@ -139,8 +141,9 @@ class CheckoutValidationTest {
             case "minimum" -> coupon.setMinimumOrder(BigDecimal.valueOf(101));
             default -> { }
         }
-        when(coupons.findByCode("SALE")).thenReturn(rule.equals("missing") ? Optional.empty() : Optional.of(coupon));
-        if (rule.equals("used")) when(usages.existsByUserAndCoupon(user, coupon)).thenReturn(true);
+        when(coupons.findByCodeForUpdate("SALE")).thenReturn(rule.equals("missing") ? Optional.empty() : Optional.of(coupon));
+        if (rule.equals("used")) when(usages.findUsageForUpdate(user, coupon))
+                .thenReturn(Optional.of(com.trinhminhvi.techshop.features.coupon.entity.CouponUsage.builder().build()));
         var error = assertThrows(RuntimeException.class, () -> service.checkout("user-1", request));
         assertEquals(message, error.getMessage());
         verifyNoInteractions(orders);
@@ -153,12 +156,28 @@ class CheckoutValidationTest {
     }
 
     @Test
+    void checkoutNormalizesCouponCode() {
+        prepareCart(2, 1);
+        request.setCouponCode("  sale  ");
+        when(coupons.findByCodeForUpdate("SALE")).thenReturn(Optional.empty());
+        var error = assertThrows(RuntimeException.class, () -> service.checkout("user-1", request));
+        assertEquals("Mã giảm giá không tồn tại", error.getMessage());
+        verify(coupons).findByCodeForUpdate("SALE");
+    }
+
+    @Test
     void exactStockCanBePurchased() {
         prepareCart(2, 2);
         prepareOrderPersistence();
         var result = service.checkout("user-1", request);
         assertEquals(0, new BigDecimal("200").compareTo(result.getFinalPrice()));
         verify(variants).saveAll(argThat(list -> list.iterator().next().getStock() == 0));
+        verify(orderItems).saveAll(argThat(list -> {
+            var item = list.iterator().next();
+            return "Laptop".equals(item.getProductNameSnapshot())
+                    && "SKU-3".equals(item.getSkuSnapshot())
+                    && "[]".equals(item.getAttributesSnapshot());
+        }));
     }
 
     @Test
@@ -168,8 +187,11 @@ class CheckoutValidationTest {
         request.setCouponCode("SALE");
         var coupon = Coupon.builder().active(true).quantity(1).minimumOrder(BigDecimal.ZERO)
                 .discountType(DiscountType.FIXED).discount(BigDecimal.valueOf(150)).build();
-        when(coupons.findByCode("SALE")).thenReturn(Optional.of(coupon));
+        when(coupons.findByCodeForUpdate("SALE")).thenReturn(Optional.of(coupon));
         var result = service.checkout("user-1", request);
         assertTrue(result.getFinalPrice().signum() >= 0, "Final price must not be negative");
+        assertEquals(0, result.getFinalPrice().signum());
+        assertEquals(0, result.getDiscountAmount().compareTo(BigDecimal.valueOf(100)));
+        assertEquals(com.trinhminhvi.techshop.features.order.enums.PaymentStatus.SUCCESS, result.getPaymentStatus());
     }
 }

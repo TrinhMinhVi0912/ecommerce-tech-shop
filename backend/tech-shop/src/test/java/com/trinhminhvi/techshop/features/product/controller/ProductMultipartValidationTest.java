@@ -8,6 +8,10 @@ import java.nio.charset.StandardCharsets;
 import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.AfterAll;
+import jakarta.validation.Validation;
+import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -24,6 +28,17 @@ import com.trinhminhvi.techshop.exception.GlobalExceptionHandler;
 import com.trinhminhvi.techshop.features.product.service.ProductService;
 
 class ProductMultipartValidationTest {
+    private static ValidatorFactory validatorFactory;
+
+    @BeforeAll
+    static void openValidator() {
+        validatorFactory = Validation.buildDefaultValidatorFactory();
+    }
+
+    @AfterAll
+    static void closeValidator() {
+        validatorFactory.close();
+    }
     private static final String VALID = """
             {"name":"Laptop","description":"Example laptop","basePrice":100,
              "brandId":1,"categoryId":2,"thumbnailIndex":0,"thumbnail":"new_0",
@@ -36,7 +51,8 @@ class ProductMultipartValidationTest {
     @BeforeEach
     void setUp() {
         service = mock(ProductService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ProductAdminController(service))
+        mvc = MockMvcBuilders.standaloneSetup(
+                new ProductAdminController(service, mapper, validatorFactory.getValidator()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }
 
@@ -67,6 +83,8 @@ class ProductMultipartValidationTest {
                     case "missing" -> body.remove(field);
                     case "blank" -> body.put(field, "  ");
                     case "empty" -> body.putArray(field);
+                    case "zero" -> body.put(field, 0);
+                    case "negative" -> body.put(field, -1);
                     default -> body.putNull(field);
                 }
             }
@@ -102,6 +120,14 @@ class ProductMultipartValidationTest {
     @MethodSource("invalidFields")
     void updateValidatesProductPart(String field, String value) throws Exception {
         mvc.perform(multipart(HttpMethod.PUT, "/admin/products/1").file(productPart(true, field, value)))
+                .andExpect(status().isBadRequest());
+        verifyNoInteractions(service);
+    }
+
+    @ParameterizedTest(name = "update rejects base price {0}")
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"zero", "negative"})
+    void updateRejectsNonPositiveBasePrice(String value) throws Exception {
+        mvc.perform(multipart(HttpMethod.PUT, "/admin/products/1").file(productPart(true, "basePrice", value)))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(service);
     }
