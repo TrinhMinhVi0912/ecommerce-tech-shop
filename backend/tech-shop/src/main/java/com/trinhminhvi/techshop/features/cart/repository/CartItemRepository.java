@@ -28,8 +28,6 @@ public interface CartItemRepository extends JpaRepository<CartItem, Integer> {
         @Query("""
                             SELECT ci
                             FROM CartItem ci
-                            JOIN FETCH ci.productVariant pv
-                            JOIN FETCH pv.product p
                             WHERE ci.cart.cartId = :cartId
                               AND ci.cartItemId IN :cartItemIds
                         """)

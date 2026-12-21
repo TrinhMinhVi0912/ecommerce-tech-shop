@@ -21,6 +21,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.trinhminhvi.techshop.common.ApiResponse;
 import com.trinhminhvi.techshop.common.PageableResponse;
 import com.trinhminhvi.techshop.features.product.dto.request.CreateProductRequest;
@@ -32,6 +33,8 @@ import com.trinhminhvi.techshop.features.product.dto.response.ProductForAdminRes
 import com.trinhminhvi.techshop.features.product.service.ProductService;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.ConstraintViolationException;
+import jakarta.validation.Validator;
 
 @RestController
 @RequestMapping("/admin/products")
@@ -40,6 +43,24 @@ import lombok.RequiredArgsConstructor;
 public class ProductAdminController {
 
     private final ProductService productService;
+    private final ObjectMapper objectMapper;
+    private final Validator validator;
+
+    private <T> T readProduct(String json, Class<T> type) {
+        try {
+            T request = objectMapper.readValue(json, type);
+            if (request == null) {
+                throw new IllegalArgumentException("Product is required.");
+            }
+            var violations = validator.validate(request);
+            if (!violations.isEmpty()) {
+                throw new ConstraintViolationException(violations);
+            }
+            return request;
+        } catch (JsonProcessingException ex) {
+            throw new IllegalArgumentException("Invalid product JSON.", ex);
+        }
+    }
 
     @GetMapping
     public ApiResponse<PageableResponse<List<ProductForAdminResponse>>> getAllProductsForAdmin(
@@ -71,8 +92,7 @@ public class ProductAdminController {
             @RequestPart("product") String productJson,
             @RequestPart(value = "images", required = false) List<MultipartFile> images) throws Exception {
 
-        ObjectMapper objectMapper = new ObjectMapper();
-        CreateProductRequest request = objectMapper.readValue(productJson, CreateProductRequest.class);
+        CreateProductRequest request = readProduct(productJson, CreateProductRequest.class);
 
         return ApiResponse.success(
                 productService.createProduct(request, images),
@@ -85,8 +105,7 @@ public class ProductAdminController {
             @RequestPart("product") String productJson,
             @RequestPart(value = "images", required = false) List<MultipartFile> images) throws Exception {
 
-        ObjectMapper objectMapper = new ObjectMapper();
-        UpdateProductRequest request = objectMapper.readValue(productJson, UpdateProductRequest.class);
+        UpdateProductRequest request = readProduct(productJson, UpdateProductRequest.class);
 
         return ApiResponse.success(
                 productService.updateProduct(id, request, images),

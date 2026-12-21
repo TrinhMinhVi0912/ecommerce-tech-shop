@@ -3,6 +3,7 @@ package com.trinhminhvi.techshop.features.product.entity;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 import com.trinhminhvi.techshop.features.cart.entity.CartItem;
 import com.trinhminhvi.techshop.features.order.entity.OrderItem;
@@ -47,7 +48,12 @@ public class ProductVariant {
     @Column(nullable = false)
     private String sku;
 
+    @Column(name = "is_active", nullable = false)
+    @Builder.Default
+    private Boolean isActive = true;
+
     @OneToMany(mappedBy = "variant")
+    @BatchSize(size = 32)
     private List<VariantAttribute> variantAttributes = new ArrayList<>();
 
     @OneToMany(mappedBy = "productVariant")

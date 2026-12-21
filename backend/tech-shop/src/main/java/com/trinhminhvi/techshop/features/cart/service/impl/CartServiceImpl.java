@@ -1,6 +1,7 @@
 package com.trinhminhvi.techshop.features.cart.service.impl;
 
 import java.math.BigDecimal;
+import com.trinhminhvi.techshop.util.Money;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -74,7 +75,7 @@ public class CartServiceImpl implements CartService {
 
         Product product = variant.getProduct();
 
-        BigDecimal subTotal = variant.getPrice()
+        BigDecimal subTotal = Money.vnd(variant.getPrice())
                 .multiply(BigDecimal.valueOf(cartItem.getQuantity()));
 
         return CartItemResponse.builder()
@@ -83,7 +84,7 @@ public class CartServiceImpl implements CartService {
                 .productId(product.getProductId())
                 .productName(product.getName())
                 .thumbnail(getThumbnail(product))
-                .unitPrice(variant.getPrice())
+                .unitPrice(Money.vnd(variant.getPrice()))
                 .quantity(cartItem.getQuantity())
                 .subTotal(subTotal)
                 .variantAttributes(getVariantAttributes(variant))
@@ -168,8 +169,11 @@ public class CartServiceImpl implements CartService {
         ProductVariant variant = productVariantRepository.findById(request.getVariantId())
                 .orElseThrow(() -> new RuntimeException("Product variant not found"));
 
+        if (!Boolean.TRUE.equals(variant.getIsActive())) {
+            throw new RuntimeException("Product variant is no longer available.");
+        }
         // 3. Kiểm tra số lượng hợp lệ
-        if (request.getQuantity() <= 0) {
+        if (request.getQuantity() == null || request.getQuantity() <= 0) {
             throw new RuntimeException("Quantity must be greater than 0");
         }
 
@@ -233,6 +237,10 @@ public class CartServiceImpl implements CartService {
         // Kiểm tra CartItem thuộc User hiện tại
         if (!cartItem.getCart().getUser().getUserId().equals(user.getUserId())) {
             throw new RuntimeException("You cannot update this cart item");
+        }
+
+        if (request.getQuantity() == null || request.getQuantity() < 0) {
+            throw new RuntimeException("Quantity must be zero or greater");
         }
 
         // quantity = 0 => xóa

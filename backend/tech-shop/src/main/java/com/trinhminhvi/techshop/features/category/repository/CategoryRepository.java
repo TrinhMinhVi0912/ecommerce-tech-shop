@@ -19,7 +19,7 @@ public interface CategoryRepository extends JpaRepository<Category, Integer> {
                             SELECT category_id
                             FROM categories
                             WHERE category_id = :categoryId
-                            UNION ALL
+                            UNION DISTINCT
                             SELECT c.category_id
                             FROM categories c
                             INNER JOIN category_tree ct ON c.parent_id = ct.category_id
@@ -33,7 +33,7 @@ public interface CategoryRepository extends JpaRepository<Category, Integer> {
                             SELECT category_id
                             FROM categories
                             WHERE category_id = :categoryId
-                            UNION ALL
+                            UNION DISTINCT
                             SELECT c.category_id
                             FROM categories c
                             INNER JOIN category_tree ct ON c.parent_id = ct.category_id

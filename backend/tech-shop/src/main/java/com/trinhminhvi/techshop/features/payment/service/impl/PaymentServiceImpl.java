@@ -207,6 +207,14 @@ public class PaymentServiceImpl implements PaymentService {
 
         Order order = payment.getOrder();
 
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            payment.setStatus(PaymentStatus.PENDING);
+            if ("00".equals(responseCode)) {
+                payment.setPaidAt(LocalDateTime.now());
+            }
+            return;
+        }
+
         switch (responseCode) {
 
             case "00":

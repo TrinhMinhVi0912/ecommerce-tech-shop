@@ -8,16 +8,49 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.trinhminhvi.techshop.features.order.entity.Order;
+import com.trinhminhvi.techshop.features.order.dto.response.OrderSummaryForAdminResponse;
 import com.trinhminhvi.techshop.features.order.enums.OrderStatus;
 import com.trinhminhvi.techshop.features.user.entity.User;
 
 @Repository
 public interface OrderRepository extends JpaRepository<Order, String> {
+        @Query(value = """
+                SELECT new com.trinhminhvi.techshop.features.order.dto.response.OrderSummaryForAdminResponse(
+                    o.orderId, o.receiverName, o.receiverPhone, o.finalPrice, o.status, o.createdAt)
+                FROM Order o
+                WHERE (:status IS NULL OR o.status = :status)
+                  AND (:search IS NULL
+                    OR LOWER(o.orderId) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.receiverName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.receiverPhone) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.user.fullName) LIKE LOWER(CONCAT('%', :search, '%')))
+                """, countQuery = """
+                SELECT COUNT(o) FROM Order o
+                WHERE (:status IS NULL OR o.status = :status)
+                  AND (:search IS NULL
+                    OR LOWER(o.orderId) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.receiverName) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.receiverPhone) LIKE LOWER(CONCAT('%', :search, '%'))
+                    OR LOWER(o.user.fullName) LIKE LOWER(CONCAT('%', :search, '%')))
+                """)
+        Page<OrderSummaryForAdminResponse> findSummariesForAdmin(
+                @Param("status") OrderStatus status, @Param("search") String search, Pageable pageable);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT o FROM Order o WHERE o.orderId = :orderId")
+        Optional<Order> findByIdForUpdate(@Param("orderId") String orderId);
+
+        @Lock(LockModeType.PESSIMISTIC_WRITE)
+        @Query("SELECT o FROM Order o WHERE o.orderId = :orderId AND o.user = :user")
+        Optional<Order> findByIdAndUserForUpdate(@Param("orderId") String orderId, @Param("user") User user);
+
 
         Page<Order> findByUserOrderByCreatedAtDesc(User user, Pageable pageable);
 
@@ -162,13 +195,13 @@ public interface OrderRepository extends JpaRepository<Order, String> {
 
         @Query(value = """
                         SELECT
-                            WEEK(created_at, 1) AS label,
+                              MOD(YEARWEEK(created_at, 3), 100) AS label,
                             COUNT(*) AS total_orders
                         FROM orders
                         WHERE status = 'COMPLETED'
-                          AND YEAR(created_at) = :year
-                        GROUP BY WEEK(created_at, 1)
-                        ORDER BY WEEK(created_at, 1)
+                            AND YEARWEEK(created_at, 3) DIV 100 = :year
+                          GROUP BY MOD(YEARWEEK(created_at, 3), 100)
+                          ORDER BY label
                         """, nativeQuery = true)
         List<Object[]> orderByWeek(@Param("year") Integer year);
 

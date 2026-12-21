@@ -99,13 +99,8 @@ public class CategoryServiceImpl implements CategoryService {
             Category parentCategory = categoryRepository.findById(request.getParentId())
                     .orElseThrow(() -> new RuntimeException("Parent category not found."));
 
-            // Check if parentCategory is a descendant of current category
-            Category curr = parentCategory;
-            while (curr != null) {
-                if (curr.getCategoryId().equals(id)) {
-                    throw new RuntimeException("Category cannot be a child of its own subcategory.");
-                }
-                curr = curr.getCategory();
+            if (categoryRepository.findAllCategoryIdsByParentId(id).contains(request.getParentId())) {
+                throw new RuntimeException("Category cannot be a child of its own subcategory.");
             }
 
             category.setCategory(parentCategory);

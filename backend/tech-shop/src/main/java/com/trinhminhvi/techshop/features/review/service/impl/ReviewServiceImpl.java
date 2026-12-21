@@ -41,6 +41,7 @@ public class ReviewServiceImpl implements ReviewService {
         private final ReviewMapper reviewMapper;
 
         @Override
+        @Transactional(readOnly = true)
         public ProductReviewResponse getReview(Pageable pageable, Integer productId, String userId) {
 
                 Page<Review> pageProductReviewResponse = reviewRepository.findAllByProduct(pageable, productId, userId);
@@ -165,8 +166,12 @@ public class ReviewServiceImpl implements ReviewService {
                 Review review = reviewRepository.findByUserUserIdAndProductProductId(userId, productId)
                                 .orElseThrow(() -> new RuntimeException("Review not found"));
 
-                review.setRating(updateReviewRequest.getRating());
-                review.setComment(updateReviewRequest.getComment());
+                if (updateReviewRequest.getRating() != null) {
+                        review.setRating(updateReviewRequest.getRating());
+                }
+                if (updateReviewRequest.getComment() != null) {
+                        review.setComment(updateReviewRequest.getComment());
+                }
 
                 Review updatedReview = reviewRepository.save(review);
 

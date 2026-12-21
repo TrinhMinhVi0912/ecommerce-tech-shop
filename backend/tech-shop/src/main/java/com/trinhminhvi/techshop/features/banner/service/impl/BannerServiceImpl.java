@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import com.trinhminhvi.techshop.util.TransactionalFiles;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
@@ -97,6 +98,7 @@ public class BannerServiceImpl implements BannerService {
                     image.getInputStream(),
                     uploadPath.resolve(fileName),
                     StandardCopyOption.REPLACE_EXISTING);
+            TransactionalFiles.deleteOnRollback(uploadPath.resolve(fileName));
 
             String imagePath = "/images/banners/" + fileName;
 
@@ -190,19 +192,8 @@ public class BannerServiceImpl implements BannerService {
         // Xóa file ảnh
         if (banner.getImagePath() != null && !banner.getImagePath().isBlank()) {
 
-            try {
-
-                String fileName = Paths.get(banner.getImagePath())
-                        .getFileName()
-                        .toString();
-
-                Path imagePath = Paths.get(BANNER_UPLOAD_DIR, fileName);
-
-                Files.deleteIfExists(imagePath);
-
-            } catch (IOException e) {
-                throw new RuntimeException("Delete banner image failed.");
-            }
+            String fileName = Paths.get(banner.getImagePath()).getFileName().toString();
+            TransactionalFiles.deleteAfterCommit(Paths.get(BANNER_UPLOAD_DIR, fileName));
         }
 
         bannerRepository.delete(banner);

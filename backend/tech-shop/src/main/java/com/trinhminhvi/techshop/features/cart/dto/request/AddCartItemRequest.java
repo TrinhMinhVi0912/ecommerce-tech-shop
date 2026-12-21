@@ -18,6 +18,7 @@ public class AddCartItemRequest {
     @NotNull
     private Integer variantId;
 
+    @NotNull
     @Min(1)
     private Integer quantity;
 }

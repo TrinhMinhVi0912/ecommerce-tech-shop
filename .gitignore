@@ -54,3 +54,5 @@ coverage/
 # Vite / ESLint cache
 .vite/
 .eslintcache
+
+*.md

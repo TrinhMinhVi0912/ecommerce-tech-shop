@@ -3,6 +3,7 @@ package com.trinhminhvi.techshop.features.product.entity;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.hibernate.annotations.BatchSize;
 
 import com.trinhminhvi.techshop.features.brand.entity.Brand;
 import com.trinhminhvi.techshop.features.category.entity.Category;
@@ -61,6 +62,7 @@ public class Product {
     private Boolean isActive = true;
 
     @OneToMany(mappedBy = "product")
+    @BatchSize(size = 32)
     private List<ProductImage> productImages;
 
     @OneToMany(mappedBy = "product")

@@ -25,6 +25,7 @@ import com.trinhminhvi.techshop.common.ApiResponse;
 import com.trinhminhvi.techshop.common.PageableResponse;
 
 import lombok.RequiredArgsConstructor;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/admin/banners")
@@ -60,7 +61,7 @@ public class BannerController {
 
             @PathVariable Integer bannerId,
 
-            @RequestBody UpdateBannerStatusRequest request) {
+            @Valid @RequestBody UpdateBannerStatusRequest request) {
 
         return ApiResponse.success(
                 bannerService.updateBannerStatus(

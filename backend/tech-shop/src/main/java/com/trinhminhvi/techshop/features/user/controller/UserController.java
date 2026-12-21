@@ -41,7 +41,7 @@ public class UserController {
 
         @PostMapping("/change-profile")
         public ApiResponse<UpdateProfileResponse> updateProfile(
-                        @RequestBody UpdateProfileUserRequest updateProfileUserRequest,
+                        @RequestBody @Validated UpdateProfileUserRequest updateProfileUserRequest,
                         @AuthenticationPrincipal CustomUserDetails currentUser) {
 
                 return ApiResponse.<UpdateProfileResponse>builder()

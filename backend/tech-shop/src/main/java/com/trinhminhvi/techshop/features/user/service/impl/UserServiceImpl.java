@@ -5,6 +5,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import com.trinhminhvi.techshop.util.TransactionalFiles;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,6 +92,7 @@ public class UserServiceImpl implements UserService {
                     avatar.getInputStream(),
                     filePath,
                     StandardCopyOption.REPLACE_EXISTING);
+            TransactionalFiles.deleteOnRollback(filePath);
 
             return "/images/avatars/" + newFileName;
 
@@ -104,8 +106,15 @@ public class UserServiceImpl implements UserService {
     public UpdateProfileResponse updateInfo(UpdateProfileUserRequest updateProfileUserRequest, String userId) {
         User user = userRepository.findById(userId).orElseThrow(
                 () -> new RuntimeException("User Not Found"));
-        user.setFullName(updateProfileUserRequest.getFullName());
-        user.setPhone(updateProfileUserRequest.getPhone());
+        if (!updateProfileUserRequest.isValidUpdate()) {
+            throw new RuntimeException("Provide at least one non-blank profile field");
+        }
+        if (updateProfileUserRequest.getFullName() != null) {
+            user.setFullName(updateProfileUserRequest.getFullName());
+        }
+        if (updateProfileUserRequest.getPhone() != null) {
+            user.setPhone(updateProfileUserRequest.getPhone());
+        }
 
         return userMapper.toUpdateProfileResponse(user);
 
@@ -147,17 +156,8 @@ public class UserServiceImpl implements UserService {
             return;
         }
 
-        try {
-            // avatarPath dạng "/images/avatars/xxx.png" -> chỉ lấy tên file
-            String fileName = oldAvatarPath.substring(oldAvatarPath.lastIndexOf('/') + 1);
-
-            Path oldFilePath = Paths.get(UPLOAD_DIR).resolve(fileName);
-
-            Files.deleteIfExists(oldFilePath);
-
-        } catch (Exception e) {
-            throw new RuntimeException("Error in delete old file process");
-        }
+        String fileName = oldAvatarPath.substring(oldAvatarPath.lastIndexOf('/') + 1);
+        TransactionalFiles.deleteAfterCommit(Paths.get(UPLOAD_DIR).resolve(fileName));
     }
 
     @Override

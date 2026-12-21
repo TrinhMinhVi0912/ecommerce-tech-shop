@@ -17,7 +17,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
         @Query(value = """
                         SELECT DISTINCT p
                         FROM Product p
-                        LEFT JOIN p.productImages pi
                         WHERE
                             (:isActive IS NULL OR p.isActive = :isActive)
                             AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))
@@ -28,12 +27,10 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
                             )
                             AND (:minPrice IS NULL OR p.basePrice >= :minPrice)
                             AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice)
-                            AND (pi IS NULL OR pi.isThumbnail = true)
                         """,
                 countQuery = """
                         SELECT COUNT(DISTINCT p)
                         FROM Product p
-                        LEFT JOIN p.productImages pi
                         WHERE
                             (:isActive IS NULL OR p.isActive = :isActive)
                             AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))
@@ -44,7 +41,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
                             )
                             AND (:minPrice IS NULL OR p.basePrice >= :minPrice)
                             AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice)
-                            AND (pi IS NULL OR pi.isThumbnail = true)
                         """)
         Page<Product> searchProduct(
                         @Param("search") String search,
@@ -58,7 +54,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
         @Query(value = """
                         SELECT DISTINCT p
                         FROM Product p
-                        LEFT JOIN p.productImages pi
                         WHERE
                             (:isActive IS NULL OR p.isActive = :isActive)
                             AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))
@@ -66,12 +61,10 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
                             AND (:categoryId IS NULL OR p.category.categoryId = :categoryId)
                             AND (:minPrice IS NULL OR p.basePrice >= :minPrice)
                             AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice)
-                            AND (pi IS NULL OR pi.isThumbnail = true)
                         """,
                 countQuery = """
                         SELECT COUNT(DISTINCT p)
                         FROM Product p
-                        LEFT JOIN p.productImages pi
                         WHERE
                             (:isActive IS NULL OR p.isActive = :isActive)
                             AND (:search IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', :search, '%')))
@@ -79,7 +72,6 @@ public interface ProductRepository extends JpaRepository<Product, Integer> {
                             AND (:categoryId IS NULL OR p.category.categoryId = :categoryId)
                             AND (:minPrice IS NULL OR p.basePrice >= :minPrice)
                             AND (:maxPrice IS NULL OR p.basePrice <= :maxPrice)
-                            AND (pi IS NULL OR pi.isThumbnail = true)
                         """)
         Page<Product> searchProduct(
                         @Param("search") String search,

@@ -18,13 +18,16 @@ import com.trinhminhvi.techshop.features.user.entity.User;
 public interface ReviewRepository extends JpaRepository<Review, Integer> {
 
     // đưa người dùng hiên tại lên đầu danh sách nếu khách chưa đăng nhập hay khách vãng lai thì được gán giá trị 1 nên không thay đổi
-    @Query("""
+    @Query(value = """
                 SELECT r
                 FROM Review r
+                JOIN FETCH r.user
                 WHERE r.product.productId = :productId
                 ORDER BY
                     CASE WHEN (:userId IS NOT NULL AND r.user.userId = :userId) THEN 0 ELSE 1 END ASC,
                     r.createdAt DESC
+            """, countQuery = """
+                SELECT COUNT(r) FROM Review r WHERE r.product.productId = :productId
             """)
     Page<Review> findAllByProduct(
             Pageable pageable,

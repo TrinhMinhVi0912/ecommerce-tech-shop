@@ -128,7 +128,8 @@ public class DashboardServiceImpl implements DashboardService {
 
         List<OrderStatisticItemResponse> items = new ArrayList<>();
 
-        for (int week = 1; week <= 53; week++) {
+        int weeksInYear = LocalDate.of(year, 12, 28).get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR);
+        for (int week = 1; week <= weeksInYear; week++) {
 
             items.add(
                     OrderStatisticItemResponse.builder()
@@ -392,11 +393,7 @@ public class DashboardServiceImpl implements DashboardService {
                         1)
                         .atStartOfDay();
 
-                endDate = LocalDate.of(
-                        request.getYear(),
-                        12,
-                        31)
-                        .atTime(23, 59, 59);
+                endDate = startDate.plusYears(1);
             }
 
             case MONTH -> {
@@ -408,8 +405,7 @@ public class DashboardServiceImpl implements DashboardService {
                 startDate = yearMonth.atDay(1)
                         .atStartOfDay();
 
-                endDate = yearMonth.atEndOfMonth()
-                        .atTime(23, 59, 59);
+                endDate = startDate.plusMonths(1);
             }
 
             case QUARTER -> {
@@ -422,14 +418,7 @@ public class DashboardServiceImpl implements DashboardService {
                         1)
                         .atStartOfDay();
 
-                int endMonth = startMonth + 2;
-
-                endDate = LocalDate.of(
-                        request.getYear(),
-                        endMonth,
-                        YearMonth.of(request.getYear(), endMonth)
-                                .lengthOfMonth())
-                        .atTime(23, 59, 59);
+                endDate = startDate.plusMonths(3);
             }
 
             default ->

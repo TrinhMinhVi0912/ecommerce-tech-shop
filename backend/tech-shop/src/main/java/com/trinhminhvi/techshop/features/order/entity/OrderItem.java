@@ -47,4 +47,13 @@ public class OrderItem {
     @Column(nullable = false)
     private Integer quantity;
 
+    @Column(name = "product_name_snapshot")
+    private String productNameSnapshot;
+
+    @Column(name = "sku_snapshot")
+    private String skuSnapshot;
+
+    @Column(name = "attributes_snapshot", columnDefinition = "TEXT")
+    private String attributesSnapshot;
+
 }

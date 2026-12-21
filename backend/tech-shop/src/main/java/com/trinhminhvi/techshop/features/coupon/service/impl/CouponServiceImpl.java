@@ -3,6 +3,8 @@ package com.trinhminhvi.techshop.features.coupon.service.impl;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -10,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.trinhminhvi.techshop.common.PageableResponse;
+import com.trinhminhvi.techshop.features.coupon.CouponCodes;
 import com.trinhminhvi.techshop.features.coupon.dto.request.CreateCouponRequest;
 import com.trinhminhvi.techshop.features.coupon.dto.request.GetCouponUsageRequest;
 import com.trinhminhvi.techshop.features.coupon.dto.request.GetCouponsRequest;
@@ -47,7 +50,7 @@ public class CouponServiceImpl implements CouponService {
             throw new RuntimeException("Coupon code cannot be blank.");
         }
 
-        String normalizedCode = code.trim().toUpperCase();
+        String normalizedCode = CouponCodes.normalize(code);
 
         boolean exists;
 
@@ -187,7 +190,7 @@ public class CouponServiceImpl implements CouponService {
 
         coupon.setName(request.getName().trim());
 
-        coupon.setCode(request.getCode().trim().toUpperCase());
+        coupon.setCode(CouponCodes.normalize(request.getCode()));
 
         coupon.setDescription(
                 request.getDescription() == null
@@ -222,7 +225,7 @@ public class CouponServiceImpl implements CouponService {
 
         coupon.setName(request.getName().trim());
 
-        coupon.setCode(request.getCode().trim().toUpperCase());
+        coupon.setCode(CouponCodes.normalize(request.getCode()));
 
         coupon.setDescription(
                 request.getDescription() == null
@@ -257,14 +260,22 @@ public class CouponServiceImpl implements CouponService {
                 request.getActive(),
                 pageable);
 
+        List<Integer> couponIds = pageCoupons.getContent().stream()
+                .map(Coupon::getCouponId)
+                .toList();
+        Map<Integer, Long> usageCounts = couponIds.isEmpty() ? Map.of()
+                : couponUsageRepository.countUsageByCouponIds(couponIds).stream()
+                        .collect(Collectors.toMap(
+                                CouponUsageRepository.UsageCount::getCouponId,
+                                CouponUsageRepository.UsageCount::getTotalUsage));
+
         List<CouponResponse> responses = pageCoupons.getContent()
                 .stream()
                 .map(coupon -> {
 
                     CouponResponse response = couponMapper.toCouponResponse(coupon);
 
-                    response.setTotalUsage(
-                            couponUsageRepository.countUsage(coupon.getCouponId()));
+                    response.setTotalUsage(usageCounts.getOrDefault(coupon.getCouponId(), 0L));
 
                     return response;
                 })

@@ -37,7 +37,7 @@ public class ManageUserController {
         public ApiResponse<PageableResponse<List<UserForAdminResponse>>> getAllUsers(
                         GetUsersRequest request) {
 
-                Sort sort = request.getSortDir().equalsIgnoreCase("ASC")
+                Sort sort = "ASC".equalsIgnoreCase(request.getSortDir())
                                 ? Sort.by(request.getSortBy()).ascending()
                                 : Sort.by(request.getSortBy()).descending();
 

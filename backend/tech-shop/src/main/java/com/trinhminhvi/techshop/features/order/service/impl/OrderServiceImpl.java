@@ -8,6 +8,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trinhminhvi.techshop.util.Money;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -21,6 +25,7 @@ import com.trinhminhvi.techshop.features.cart.repository.CartItemRepository;
 import com.trinhminhvi.techshop.features.cart.repository.CartRepository;
 import com.trinhminhvi.techshop.common.PageableResponse;
 import com.trinhminhvi.techshop.features.coupon.entity.Coupon;
+import com.trinhminhvi.techshop.features.coupon.CouponCodes;
 import com.trinhminhvi.techshop.features.coupon.entity.CouponUsage;
 import com.trinhminhvi.techshop.features.coupon.enums.DiscountType;
 import com.trinhminhvi.techshop.features.coupon.repository.CouponRepository;
@@ -65,6 +70,7 @@ import lombok.RequiredArgsConstructor;
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
+    private static final ObjectMapper SNAPSHOT_MAPPER = new ObjectMapper();
 
     private final UserRepository userRepository;
     private final CartRepository cartRepository;
@@ -237,11 +243,11 @@ public class OrderServiceImpl implements OrderService {
             User user,
             CheckoutRequest request) {
 
-        Cart cart = cartRepository.findByUser(user)
+        Integer cartId = cartRepository.findCartIdByUser(user)
                 .orElseThrow(() -> new RuntimeException("Cart not found"));
 
         List<CartItem> cartItems = cartItemRepository.findCheckoutItems(
-                cart.getCartId(),
+                cartId,
                 request.getCartItemIds());
 
         if (cartItems.size() != request.getCartItemIds().size()) {
@@ -251,6 +257,24 @@ public class OrderServiceImpl implements OrderService {
         return cartItems;
     }
 
+    private Map<Integer, ProductVariant> lockVariants(List<Integer> variantIds) {
+        List<Integer> ids = variantIds.stream().distinct().sorted().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<ProductVariant> variants = productVariantRepository.findAllByIdForUpdate(ids);
+        if (variants.size() != ids.size()) {
+            throw new RuntimeException("Product variant not found.");
+        }
+        return variants.stream().collect(Collectors.toMap(ProductVariant::getVariantId, Function.identity()));
+    }
+
+    private void lockCheckoutVariants(List<CartItem> items) {
+        Map<Integer, ProductVariant> variants = lockVariants(items.stream()
+                .map(item -> item.getProductVariant().getVariantId()).toList());
+        items.forEach(item -> item.setProductVariant(variants.get(item.getProductVariant().getVariantId())));
+    }
+
     // Kiểm tra tồn kho trước khi tạo order
     private void validateStock(List<CartItem> cartItems) {
 
@@ -258,6 +282,9 @@ public class OrderServiceImpl implements OrderService {
 
             ProductVariant variant = cartItem.getProductVariant();
 
+            if (!Boolean.TRUE.equals(variant.getIsActive())) {
+                throw new RuntimeException("Product variant is no longer available.");
+            }
             if (variant.getStock() < cartItem.getQuantity()) {
                 throw new RuntimeException(
                         variant.getProduct().getName()
@@ -276,8 +303,7 @@ public class OrderServiceImpl implements OrderService {
 
         for (CartItem cartItem : cartItems) {
 
-            BigDecimal itemTotal = cartItem.getProductVariant()
-                    .getPrice()
+            BigDecimal itemTotal = Money.vnd(cartItem.getProductVariant().getPrice())
                     .multiply(BigDecimal.valueOf(cartItem.getQuantity()));
 
             totalPrice = totalPrice.add(itemTotal);
@@ -311,7 +337,7 @@ public class OrderServiceImpl implements OrderService {
             return null;
         }
 
-        Coupon coupon = couponRepository.findByCode(request.getCouponCode())
+        Coupon coupon = couponRepository.findByCodeForUpdate(CouponCodes.normalize(request.getCouponCode()))
                 .orElseThrow(() -> new RuntimeException("Mã giảm giá không tồn tại"));
 
         if (!coupon.getActive()) {
@@ -337,7 +363,7 @@ public class OrderServiceImpl implements OrderService {
                     "Đơn hàng nhỏ nhất để áp dụng mã giảm giá là " + coupon.getMinimumOrder());
         }
 
-        boolean used = couponUsageRepository.existsByUserAndCoupon(user, coupon);
+        boolean used = couponUsageRepository.findUsageForUpdate(user, coupon).isPresent();
 
         if (used) {
             throw new RuntimeException("Bạn đã sử dụng mã giảm giá");
@@ -374,7 +400,7 @@ public class OrderServiceImpl implements OrderService {
 
         }
 
-        return discount;
+        return Money.vnd(discount).min(totalPrice);
     }
 
     // Cập nhật PriceSumary
@@ -432,7 +458,10 @@ public class OrderServiceImpl implements OrderService {
             OrderItem orderItem = OrderItem.builder()
                     .order(order)
                     .productVariant(cartItem.getProductVariant())
-                    .price(cartItem.getProductVariant().getPrice())
+                    .price(Money.vnd(cartItem.getProductVariant().getPrice()))
+                    .productNameSnapshot(cartItem.getProductVariant().getProduct().getName())
+                    .skuSnapshot(cartItem.getProductVariant().getSku())
+                    .attributesSnapshot(serializeAttributes(cartItem.getProductVariant().getVariantAttributes()))
                     .quantity(cartItem.getQuantity())
                     .build();
 
@@ -466,7 +495,7 @@ public class OrderServiceImpl implements OrderService {
                 .method(request.getPaymentMethod())
                 .provider(getPaymentProvider(request.getPaymentMethod()))
                 .amount(priceSummary.getFinalPrice())
-                .status(PaymentStatus.PENDING)
+                .status(priceSummary.getFinalPrice().signum() == 0 ? PaymentStatus.SUCCESS : PaymentStatus.PENDING)
                 .createdAt(LocalDateTime.now())
                 .updatedAt(LocalDateTime.now())
                 .build();
@@ -613,7 +642,8 @@ public class OrderServiceImpl implements OrderService {
                 .map(ProductImage::getImagePath)
                 .orElse(null);
 
-        String productName = product.getName();
+        String productName = firstOrderItem.getProductNameSnapshot() == null
+                ? product.getName() : firstOrderItem.getProductNameSnapshot();
 
         if (order.getOrderItems().size() > 1) {
             productName += " (+" + (order.getOrderItems().size() - 1) + ")";
@@ -650,6 +680,9 @@ public class OrderServiceImpl implements OrderService {
     private List<VariantAttributeResponse> mapVariantAttributes(
             List<VariantAttribute> variantAttributes) {
 
+        if (variantAttributes == null) {
+            return List.of();
+        }
         return variantAttributes.stream()
 
                 .map(attribute -> VariantAttributeResponse.builder()
@@ -668,6 +701,26 @@ public class OrderServiceImpl implements OrderService {
                 .toList();
     }
 
+    private String serializeAttributes(List<VariantAttribute> attributes) {
+        try {
+            return SNAPSHOT_MAPPER.writeValueAsString(mapVariantAttributes(attributes));
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Cannot save order attributes.", ex);
+        }
+    }
+
+    private List<VariantAttributeResponse> readAttributes(OrderItem item, ProductVariant variant) {
+        if (item.getAttributesSnapshot() == null) {
+            return mapVariantAttributes(variant.getVariantAttributes());
+        }
+        try {
+            return SNAPSHOT_MAPPER.readValue(item.getAttributesSnapshot(),
+                    new TypeReference<List<VariantAttributeResponse>>() {});
+        } catch (JsonProcessingException ex) {
+            throw new IllegalStateException("Cannot read order attributes.", ex);
+        }
+    }
+
     private OrderItemDetailResponse mapOrderItem(
             OrderItem orderItem) {
 
@@ -679,19 +732,18 @@ public class OrderServiceImpl implements OrderService {
 
                 .productId(product.getProductId())
 
-                .productName(product.getName())
+                .productName(orderItem.getProductNameSnapshot() == null
+                        ? product.getName() : orderItem.getProductNameSnapshot())
 
                 .thumbnail(product.getThumbnailPath())
 
-                .sku(variant.getSku())
+                .sku(orderItem.getSkuSnapshot() == null ? variant.getSku() : orderItem.getSkuSnapshot())
 
                 .price(orderItem.getPrice())
 
                 .quantity(orderItem.getQuantity())
 
-                .attributes(
-                        mapVariantAttributes(
-                                variant.getVariantAttributes()))
+                .attributes(readAttributes(orderItem, variant))
 
                 .build();
     }
@@ -747,15 +799,18 @@ public class OrderServiceImpl implements OrderService {
 
     private void validateCancelable(Order order) {
 
-        if (order.getStatus() != OrderStatus.PENDING) {
+        if (order.getStatus() != OrderStatus.PENDING
+                && order.getStatus() != OrderStatus.CONFIRMED
+                && order.getStatus() != OrderStatus.PROCESSING) {
             throw new RuntimeException(
-                    "Only pending orders can be cancelled.");
+                    "Only orders before shipping can be cancelled.");
         }
     }
 
     private void cancelOrderStatus(Order order) {
 
         order.setStatus(OrderStatus.CANCELLED);
+        order.setUpdatedAt(LocalDateTime.now());
 
         orderRepository.save(order);
     }
@@ -773,8 +828,15 @@ public class OrderServiceImpl implements OrderService {
             case COD -> payment.setStatus(
                     PaymentStatus.CANCELLED);
 
-            case VNPAY, MOMO -> payment.setStatus(
-                    PaymentStatus.REFUND_PENDING);
+            case VNPAY, MOMO -> {
+                if (payment.getAmount() != null && payment.getAmount().signum() == 0) {
+                    payment.setStatus(PaymentStatus.CANCELLED);
+                } else if (payment.getStatus() == PaymentStatus.SUCCESS) {
+                    payment.setStatus(PaymentStatus.REFUND_PENDING);
+                } else {
+                    payment.setStatus(PaymentStatus.PENDING);
+                }
+            }
         }
 
         paymentRepository.save(payment);
@@ -782,19 +844,19 @@ public class OrderServiceImpl implements OrderService {
 
     private void restoreStock(Order order) {
 
-        List<ProductVariant> variants = new ArrayList<>();
+        Map<Integer, ProductVariant> variants = lockVariants(order.getOrderItems().stream()
+                .map(item -> item.getProductVariant().getVariantId()).toList());
 
         for (OrderItem orderItem : order.getOrderItems()) {
 
-            ProductVariant variant = orderItem.getProductVariant();
+            ProductVariant variant = variants.get(orderItem.getProductVariant().getVariantId());
 
             variant.setStock(
                     variant.getStock() + orderItem.getQuantity());
 
-            variants.add(variant);
         }
 
-        productVariantRepository.saveAll(variants);
+        productVariantRepository.saveAll(List.copyOf(variants.values()));
     }
 
     private void restoreCoupon(User user, Order order) {
@@ -805,9 +867,11 @@ public class OrderServiceImpl implements OrderService {
             return;
         }
 
-        couponUsageRepository.deleteByUserAndCoupon(
-                user,
-                coupon);
+        coupon = couponRepository.findByIdForUpdate(coupon.getCouponId())
+                .orElseThrow(() -> new RuntimeException("Coupon not found."));
+        if (couponUsageRepository.deleteByOrder(order) == 0) {
+            return;
+        }
 
         coupon.setQuantity(
                 coupon.getQuantity() + 1);
@@ -818,15 +882,20 @@ public class OrderServiceImpl implements OrderService {
     // Helper dành cho việc cập nhật trạng thái của admin
 
     private void validateAdminCancelable(Order order) {
+        validateCancelable(order);
+    }
 
-        if (order.getStatus() == OrderStatus.COMPLETED) {
-            throw new RuntimeException(
-                    "Cannot cancel an order that is already completed.");
-        }
-
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new RuntimeException(
-                    "Order is already cancelled.");
+    private void validateNextStatus(OrderStatus current, OrderStatus next) {
+        OrderStatus expected = switch (current) {
+            case PENDING -> OrderStatus.CONFIRMED;
+            case CONFIRMED -> OrderStatus.PROCESSING;
+            case PROCESSING -> OrderStatus.SHIPPING;
+            case SHIPPING -> OrderStatus.DELIVERED;
+            case DELIVERED -> OrderStatus.COMPLETED;
+            case COMPLETED, CANCELLED -> null;
+        };
+        if (next == null || next != expected) {
+            throw new RuntimeException("Invalid order status transition.");
         }
     }
 
@@ -892,6 +961,7 @@ public class OrderServiceImpl implements OrderService {
 
         List<CartItem> cartItems = getCheckoutCartItems(user, request);
 
+        lockCheckoutVariants(cartItems);
         validateStock(cartItems);
 
         PriceSummary priceSummary = calculatePriceSummary(cartItems);
@@ -934,7 +1004,7 @@ public class OrderServiceImpl implements OrderService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found."));
 
-        Order order = orderRepository.findByOrderIdAndUser(orderId, user)
+        Order order = orderRepository.findByIdAndUserForUpdate(orderId, user)
                 .orElseThrow(() -> new RuntimeException("Order not found."));
 
         validateCancelable(order);
@@ -965,12 +1035,9 @@ public class OrderServiceImpl implements OrderService {
                 ? request.getSearch().trim()
                 : null;
 
-        Page<Order> orderPage = orderRepository.findAllForAdmin(request.getStatus(), search, pageable);
-
-        List<OrderSummaryForAdminResponse> items = orderPage.getContent()
-                .stream()
-                .map(orderMapper::toOrderSummaryForAdminResponse)
-                .toList();
+        Page<OrderSummaryForAdminResponse> orderPage = orderRepository.findSummariesForAdmin(
+                request.getStatus(), search, pageable);
+        List<OrderSummaryForAdminResponse> items = orderPage.getContent();
 
         return PageableResponse.<List<OrderSummaryForAdminResponse>>builder()
                 .pageNum(request.getPageNum())
@@ -995,7 +1062,7 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public void updateOrderStatusForAdmin(String orderId, UpdateOrderStatusRequest request) {
 
-        Order order = orderRepository.findById(orderId)
+        Order order = orderRepository.findByIdForUpdate(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found."));
 
         OrderStatus currentStatus = order.getStatus();
@@ -1014,6 +1081,7 @@ public class OrderServiceImpl implements OrderService {
             return;
         }
 
+        validateNextStatus(currentStatus, newStatus);
         order.setStatus(newStatus);
         order.setUpdatedAt(LocalDateTime.now());
         orderRepository.save(order);
