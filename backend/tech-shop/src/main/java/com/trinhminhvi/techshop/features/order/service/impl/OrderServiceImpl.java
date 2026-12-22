@@ -795,6 +795,16 @@ public class OrderServiceImpl implements OrderService {
                 .build();
     }
 
+    private void loadOrderItemAttributes(Order order) {
+        List<Integer> variantIds = order.getOrderItems().stream()
+                .map(item -> item.getProductVariant().getVariantId())
+                .distinct()
+                .toList();
+        if (!variantIds.isEmpty()) {
+            productVariantRepository.findAllByIdWithAttributes(variantIds);
+        }
+    }
+
     // HEPPER DÀNH CHO CHỨC NĂNG CANCELLED
 
     private void validateCancelable(Order order) {
@@ -937,6 +947,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findOrderDetail(orderId, user)
                 .orElseThrow(() -> new RuntimeException("Order not found."));
 
+        loadOrderItemAttributes(order);
         return buildOrderDetailResponse(order);
     }
 
@@ -1055,6 +1066,7 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findOrderDetailForAdmin(orderId)
                 .orElseThrow(() -> new RuntimeException("Order not found."));
 
+        loadOrderItemAttributes(order);
         return buildOrderDetailResponse(order);
     }
 

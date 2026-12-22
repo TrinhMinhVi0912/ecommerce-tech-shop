@@ -93,6 +93,9 @@ public interface OrderRepository extends JpaRepository<Order, String> {
                         LEFT JOIN FETCH o.orderItems oi
                         LEFT JOIN FETCH oi.productVariant pv
                         LEFT JOIN FETCH pv.product p
+                        LEFT JOIN FETCH p.brand
+                        LEFT JOIN FETCH p.category
+                        LEFT JOIN FETCH p.category.category
                         WHERE o.orderId=:orderId
                                                 """)
         Optional<Order> findOrderDetailForAdmin(
@@ -106,6 +109,9 @@ public interface OrderRepository extends JpaRepository<Order, String> {
                         LEFT JOIN FETCH o.orderItems oi
                         LEFT JOIN FETCH oi.productVariant pv
                         LEFT JOIN FETCH pv.product p
+                        LEFT JOIN FETCH p.brand
+                        LEFT JOIN FETCH p.category
+                        LEFT JOIN FETCH p.category.category
                         WHERE o.orderId=:orderId
                         AND o.user=:user
                                                 """)
