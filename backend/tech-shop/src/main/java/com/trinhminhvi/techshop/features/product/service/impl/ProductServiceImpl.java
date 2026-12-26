@@ -1,5 +1,11 @@
 package com.trinhminhvi.techshop.features.product.service.impl;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.InternalServerException;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -40,6 +46,7 @@ import com.trinhminhvi.techshop.features.product.dto.request.CreateProductReques
 import com.trinhminhvi.techshop.features.product.dto.request.CreateVariantAttributeRequest;
 import com.trinhminhvi.techshop.features.product.dto.request.CreateVariantRequest;
 import com.trinhminhvi.techshop.features.product.dto.request.GetProductsRequest;
+import com.trinhminhvi.techshop.features.product.dto.request.ProductSpecRequest;
 import com.trinhminhvi.techshop.features.product.dto.request.UpdateProductRequest;
 import com.trinhminhvi.techshop.features.product.dto.request.UpdateProductStatusRequest;
 import com.trinhminhvi.techshop.features.product.dto.request.UpdateVariantRequest;
@@ -51,11 +58,13 @@ import com.trinhminhvi.techshop.features.product.dto.response.ProductDetailRespo
 import com.trinhminhvi.techshop.features.product.dto.response.ProductForAdminResponse;
 import com.trinhminhvi.techshop.features.product.dto.response.ProductImageResponse;
 import com.trinhminhvi.techshop.features.product.dto.response.ProductResponse;
+import com.trinhminhvi.techshop.features.product.dto.response.ProductSpecResponse;
 import com.trinhminhvi.techshop.features.product.dto.response.ProductVariantResponse;
 import com.trinhminhvi.techshop.features.product.entity.Attribute;
 import com.trinhminhvi.techshop.features.product.entity.AttributeValue;
 import com.trinhminhvi.techshop.features.product.entity.Product;
 import com.trinhminhvi.techshop.features.product.entity.ProductImage;
+import com.trinhminhvi.techshop.features.product.entity.ProductSpec;
 import com.trinhminhvi.techshop.features.product.entity.ProductVariant;
 import com.trinhminhvi.techshop.features.product.entity.VariantAttribute;
 import com.trinhminhvi.techshop.features.product.entity.VariantAttributeId;
@@ -66,9 +75,12 @@ import com.trinhminhvi.techshop.features.product.repository.AttributeRepository;
 import com.trinhminhvi.techshop.features.product.repository.AttributeValueRepository;
 import com.trinhminhvi.techshop.features.product.repository.ProductImageRepository;
 import com.trinhminhvi.techshop.features.product.repository.ProductRepository;
+import com.trinhminhvi.techshop.features.product.repository.ProductSpecRepository;
 import com.trinhminhvi.techshop.features.product.repository.ProductVariantRepository;
 import com.trinhminhvi.techshop.features.product.repository.VariantAttributeRepository;
 import com.trinhminhvi.techshop.features.product.service.ProductService;
+import com.trinhminhvi.techshop.features.product.spec.ProductSpecNormalizer;
+import com.trinhminhvi.techshop.features.product.spec.ProductSpecification;
 import com.trinhminhvi.techshop.features.review.repository.ReviewRepository;
 import com.trinhminhvi.techshop.features.user.repository.UserRepository;
 
@@ -81,6 +93,7 @@ import lombok.RequiredArgsConstructor;
 public class ProductServiceImpl implements ProductService {
 
         private final ProductRepository productRepository;
+        private final ProductSpecRepository productSpecRepository;
         private final VariantAttributeRepository variantAttributeRepository;
         private final ProductVariantRepository productVariantRepository;
         private final ProductImageRepository productImageRepository;
@@ -159,19 +172,19 @@ public class ProductServiceImpl implements ProductService {
                 String productName = request.getName().trim();
 
                 if (productRepository.existsByNameIgnoreCaseTrim(productName)) {
-                        throw new RuntimeException("Product name already exists.");
+                        throw new ConflictException(ErrorCode.PRODUCT_NAME_ALREADY_EXISTS);
                 }
 
                 if (!brandRepository.existsById(request.getBrandId())) {
-                        throw new RuntimeException("Brand not found.");
+                        throw new NotFoundException(ErrorCode.BRAND_NOT_FOUND);
                 }
 
                 if (!categoryRepository.existsById(request.getCategoryId())) {
-                        throw new RuntimeException("Category not found.");
+                        throw new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND);
                 }
 
                 if (Money.vnd(request.getBasePrice()).signum() <= 0) {
-                        throw new RuntimeException("Base price must be greater than zero.");
+                        throw new BadRequestException(ErrorCode.BASE_PRICE_MUST_BE_GREATER_THAN_ZERO);
                 }
         }
 
@@ -181,31 +194,31 @@ public class ProductServiceImpl implements ProductService {
                         List<MultipartFile> images) {
 
                 if (images == null || images.size() < 2 || images.size() > 7) {
-                        throw new RuntimeException("Product must have from 2 to 7 images.");
+                        throw new BadRequestException(ErrorCode.PRODUCT_MUST_HAVE_FROM_2_TO_7_IMAGES);
                 }
 
                 for (MultipartFile image : images) {
 
                         if (image.isEmpty()) {
-                                throw new RuntimeException("Image cannot be empty.");
+                                throw new BadRequestException(ErrorCode.IMAGE_CANNOT_BE_EMPTY);
                         }
 
                         String filename = image.getOriginalFilename();
 
                         if (filename == null || !filename.contains(".")) {
-                                throw new RuntimeException("Invalid image file.");
+                                throw new BadRequestException(ErrorCode.INVALID_IMAGE_FILE);
                         }
 
                         String extension = filename.substring(filename.lastIndexOf('.') + 1);
 
                         if (!ImageExtension.isSupported(extension)) {
-                                throw new RuntimeException("Only jpg, jpeg, png and webp images are allowed.");
+                                throw new BadRequestException(ErrorCode.ONLY_JPG_JPEG_PNG_AND_WEBP_IMAGES_ARE_ALLOWED);
                         }
                 }
 
                 if (thumbnailIndex != null
                                 && (thumbnailIndex < 0 || thumbnailIndex >= images.size())) {
-                        throw new RuntimeException("Invalid thumbnail index.");
+                        throw new BadRequestException(ErrorCode.INVALID_THUMBNAIL_INDEX);
                 }
         }
 
@@ -213,7 +226,7 @@ public class ProductServiceImpl implements ProductService {
                         List<CreateVariantAttributeRequest> attributes) {
 
                 if (attributes == null || attributes.isEmpty()) {
-                        throw new RuntimeException("Variant must have at least one attribute.");
+                        throw new BadRequestException(ErrorCode.VARIANT_MUST_HAVE_AT_LEAST_ONE_ATTRIBUTE);
                 }
 
                 Set<String> attributeNames = new HashSet<>();
@@ -223,8 +236,7 @@ public class ProductServiceImpl implements ProductService {
                         String attributeName = attribute.getAttributeName().trim().toLowerCase();
 
                         if (!attributeNames.add(attributeName)) {
-                                throw new RuntimeException(
-                                                "Duplicate attribute name: " + attribute.getAttributeName());
+                                throw new BadRequestException(ErrorCode.DUPLICATE_ATTRIBUTE_NAME, "Duplicate attribute name: " + attribute.getAttributeName());
                         }
                 }
         }
@@ -232,11 +244,11 @@ public class ProductServiceImpl implements ProductService {
         private void validateVariant(CreateVariantRequest variant) {
 
                 if (Money.vnd(variant.getPrice()).signum() <= 0) {
-                        throw new RuntimeException("Variant price must be greater than zero.");
+                        throw new BadRequestException(ErrorCode.VARIANT_PRICE_MUST_BE_GREATER_THAN_ZERO);
                 }
 
                 if (variant.getStock() < 0) {
-                        throw new RuntimeException("Variant stock cannot be negative.");
+                        throw new BadRequestException(ErrorCode.VARIANT_STOCK_CANNOT_BE_NEGATIVE);
                 }
 
                 validateVariantAttributes(variant.getAttributes());
@@ -246,7 +258,7 @@ public class ProductServiceImpl implements ProductService {
                         List<CreateVariantRequest> variants) {
 
                 if (variants == null || variants.isEmpty()) {
-                        throw new RuntimeException("Product must have at least one variant.");
+                        throw new BadRequestException(ErrorCode.PRODUCT_MUST_HAVE_AT_LEAST_ONE_VARIANT);
                 }
 
                 for (CreateVariantRequest variant : variants) {
@@ -257,10 +269,10 @@ public class ProductServiceImpl implements ProductService {
         private Product saveProduct(CreateProductRequest request) {
 
                 Brand brand = brandRepository.findById(request.getBrandId())
-                                .orElseThrow(() -> new RuntimeException("Brand not found."));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.BRAND_NOT_FOUND));
 
                 Category category = categoryRepository.findById(request.getCategoryId())
-                                .orElseThrow(() -> new RuntimeException("Category not found."));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND));
 
                 Product product = productMapper.toProduct(request);
 
@@ -326,7 +338,7 @@ public class ProductServiceImpl implements ProductService {
 
                         return productImageRepository.saveAll(productImages);
                 } catch (IOException e) {
-                        throw new RuntimeException("Upload product images failed.", e);
+                        throw new InternalServerException(ErrorCode.UPLOAD_PRODUCT_IMAGES_FAILED, e);
                 }
         }
 
@@ -464,7 +476,7 @@ public class ProductServiceImpl implements ProductService {
                                 trimmedName,
                                 productId)) {
 
-                        throw new RuntimeException("Product name already exists.");
+                        throw new ConflictException(ErrorCode.PRODUCT_NAME_ALREADY_EXISTS);
                 }
         }
 
@@ -473,11 +485,11 @@ public class ProductServiceImpl implements ProductService {
                         Integer categoryId) {
 
                 if (!brandRepository.existsById(brandId)) {
-                        throw new RuntimeException("Brand not found.");
+                        throw new NotFoundException(ErrorCode.BRAND_NOT_FOUND);
                 }
 
                 if (!categoryRepository.existsById(categoryId)) {
-                        throw new RuntimeException("Category not found.");
+                        throw new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND);
                 }
         }
 
@@ -492,36 +504,36 @@ public class ProductServiceImpl implements ProductService {
                 int totalImages = oldImageCount + newImageCount;
 
                 if (existingImages != null && new HashSet<>(existingImages).size() != existingImages.size()) {
-                        throw new RuntimeException("Duplicate existing images.");
+                        throw new ConflictException(ErrorCode.DUPLICATE_EXISTING_IMAGES);
                 }
 
                 if (totalImages < 2 || totalImages > 7) {
-                        throw new RuntimeException("Product must have from 2 to 7 images.");
+                        throw new BadRequestException(ErrorCode.PRODUCT_MUST_HAVE_FROM_2_TO_7_IMAGES);
                 }
 
                 if (newImages != null) {
                         for (MultipartFile image : newImages) {
 
                                 if (image.isEmpty()) {
-                                        throw new RuntimeException("Image cannot be empty.");
+                                        throw new BadRequestException(ErrorCode.IMAGE_CANNOT_BE_EMPTY);
                                 }
 
                                 String filename = image.getOriginalFilename();
 
                                 if (filename == null || !filename.contains(".")) {
-                                        throw new RuntimeException("Invalid image file.");
+                                        throw new BadRequestException(ErrorCode.INVALID_IMAGE_FILE);
                                 }
 
                                 String extension = filename.substring(filename.lastIndexOf('.') + 1);
 
                                 if (!ImageExtension.isSupported(extension)) {
-                                        throw new RuntimeException("Only jpg, jpeg, png and webp images are allowed.");
+                                        throw new BadRequestException(ErrorCode.ONLY_JPG_JPEG_PNG_AND_WEBP_IMAGES_ARE_ALLOWED);
                                 }
                         }
                 }
 
                 if (thumbnail == null || thumbnail.isBlank()) {
-                        throw new RuntimeException("Thumbnail is required.");
+                        throw new BadRequestException(ErrorCode.THUMBNAIL_IS_REQUIRED);
                 }
 
                 boolean validThumbnail = false;
@@ -546,7 +558,7 @@ public class ProductServiceImpl implements ProductService {
                 }
 
                 if (!validThumbnail) {
-                        throw new RuntimeException("Invalid thumbnail.");
+                        throw new BadRequestException(ErrorCode.INVALID_THUMBNAIL);
                 }
         }
 
@@ -554,22 +566,22 @@ public class ProductServiceImpl implements ProductService {
                         UpdateVariantRequest variant) {
 
                 if (Money.vnd(variant.getPrice()).signum() <= 0) {
-                        throw new RuntimeException("Variant price must be greater than zero.");
+                        throw new BadRequestException(ErrorCode.VARIANT_PRICE_MUST_BE_GREATER_THAN_ZERO);
                 }
 
                 if (variant.getStock() < 0) {
-                        throw new RuntimeException("Variant stock cannot be negative.");
+                        throw new BadRequestException(ErrorCode.VARIANT_STOCK_CANNOT_BE_NEGATIVE);
                 }
         }
 
         private void validateUpdateVariant(UpdateVariantRequest variant) {
 
                 if (Money.vnd(variant.getPrice()).signum() <= 0) {
-                        throw new RuntimeException("Variant price must be greater than zero.");
+                        throw new BadRequestException(ErrorCode.VARIANT_PRICE_MUST_BE_GREATER_THAN_ZERO);
                 }
 
                 if (variant.getStock() < 0) {
-                        throw new RuntimeException("Variant stock cannot be negative.");
+                        throw new BadRequestException(ErrorCode.VARIANT_STOCK_CANNOT_BE_NEGATIVE);
                 }
 
                 validateVariantAttributes(variant.getAttributes());
@@ -579,7 +591,7 @@ public class ProductServiceImpl implements ProductService {
                         List<UpdateVariantRequest> variants) {
 
                 if (variants == null || variants.isEmpty()) {
-                        throw new RuntimeException("Product must have at least one variant.");
+                        throw new BadRequestException(ErrorCode.PRODUCT_MUST_HAVE_AT_LEAST_ONE_VARIANT);
                 }
 
                 Set<Integer> variantIds = new HashSet<>();
@@ -591,7 +603,7 @@ public class ProductServiceImpl implements ProductService {
                         if (variant.getVariantId() != null
                                         && !variantIds.add(variant.getVariantId())) {
 
-                                throw new RuntimeException("Duplicate variant id.");
+                                throw new ConflictException(ErrorCode.DUPLICATE_VARIANT_ID);
                         }
                 }
         }
@@ -602,7 +614,7 @@ public class ProductServiceImpl implements ProductService {
                         List<MultipartFile> newImages) {
 
                 if (request.getBasePrice() == null || Money.vnd(request.getBasePrice()).signum() <= 0) {
-                        throw new RuntimeException("Base price must be greater than zero.");
+                        throw new BadRequestException(ErrorCode.BASE_PRICE_MUST_BE_GREATER_THAN_ZERO);
                 }
 
                 validateProductName(productId, request.getName());
@@ -679,7 +691,7 @@ public class ProductServiceImpl implements ProductService {
                         return productImageRepository.saveAll(productImages);
 
                 } catch (IOException e) {
-                        throw new RuntimeException("Upload product images failed.", e);
+                        throw new InternalServerException(ErrorCode.UPLOAD_PRODUCT_IMAGES_FAILED, e);
                 }
         }
 
@@ -700,11 +712,11 @@ public class ProductServiceImpl implements ProductService {
                         try {
                                 index = Integer.parseInt(thumbnail.substring(4));
                         } catch (NumberFormatException e) {
-                                throw new RuntimeException("Invalid thumbnail.");
+                                throw new BadRequestException(ErrorCode.INVALID_THUMBNAIL);
                         }
 
                         if (index < 0 || index >= uploadedImages.size()) {
-                                throw new RuntimeException("Invalid thumbnail.");
+                                throw new BadRequestException(ErrorCode.INVALID_THUMBNAIL);
                         }
 
                         uploadedImages.get(index).setThumbnail(true);
@@ -720,7 +732,7 @@ public class ProductServiceImpl implements ProductService {
                         }
                 }
 
-                throw new RuntimeException("Thumbnail not found.");
+                throw new NotFoundException(ErrorCode.THUMBNAIL_NOT_FOUND);
         }
 
         // Đồng bộ ảnh với cơ sở dữ liệu
@@ -876,7 +888,7 @@ public class ProductServiceImpl implements ProductService {
                                 ProductVariant variant = currentVariantMap.get(request.getVariantId());
 
                                 if (variant == null) {
-                                        throw new RuntimeException("Variant not found.");
+                                        throw new NotFoundException(ErrorCode.VARIANT_NOT_FOUND);
                                 }
 
                                 updateVariant(variant, request);
@@ -942,10 +954,70 @@ public class ProductServiceImpl implements ProductService {
                                 .toList();
         }
 
+        private List<ProductSpecResponse> buildSpecResponses(List<ProductSpec> specs) {
+                if (specs == null || specs.isEmpty()) {
+                        return List.of();
+                }
+                return specs.stream()
+                                .map(spec -> ProductSpecResponse.builder()
+                                                .specKey(spec.getSpecKey())
+                                                .specValue(spec.getSpecValue())
+                                                .normalizedValue(spec.getNormalizedValue())
+                                                .numericValue(spec.getNumericValue())
+                                                .unit(spec.getUnit())
+                                                .build())
+                                .toList();
+        }
+
+        private List<ProductSpec> normalizeSpecRequests(Product product, List<ProductSpecRequest> specRequests) {
+                if (specRequests == null || specRequests.isEmpty()) {
+                        return List.of();
+                }
+                Set<String> seen = new HashSet<>();
+                List<ProductSpec> toSave = new ArrayList<>();
+                for (ProductSpecRequest req : specRequests) {
+                        ProductSpecNormalizer.NormalizedSpec normalized =
+                                        ProductSpecNormalizer.normalize(req.getKey(), req.getValue(), true);
+                        String uniqueKey = normalized.specKey() + "|" + normalized.normalizedValue();
+                        if (!seen.add(uniqueKey)) {
+                                continue;
+                        }
+                        toSave.add(ProductSpec.builder()
+                                        .product(product)
+                                        .specKey(normalized.specKey())
+                                        .specValue(normalized.specValue())
+                                        .normalizedValue(normalized.normalizedValue())
+                                        .numericValue(normalized.numericValue())
+                                        .unit(normalized.unit())
+                                        .build());
+                }
+                return toSave;
+        }
+
+        private void saveProductSpecs(Product product, List<ProductSpecRequest> specRequests) {
+                List<ProductSpec> toSave = normalizeSpecRequests(product, specRequests);
+                if (!toSave.isEmpty()) {
+                        productSpecRepository.saveAll(toSave);
+                }
+        }
+
+        private void syncProductSpecs(Product product, List<ProductSpecRequest> specRequests) {
+                if (specRequests == null) {
+                        return;
+                }
+                // Validate and normalize before deleting existing specs
+                List<ProductSpec> toSave = normalizeSpecRequests(product, specRequests);
+                productSpecRepository.deleteAllByProduct(product);
+                if (!toSave.isEmpty()) {
+                        productSpecRepository.saveAll(toSave);
+                }
+        }
+
         private ProductDetailResponse buildProductDetailResponse(
                         Product product,
                         List<ProductVariant> variants,
-                        List<ProductImage> images) {
+                        List<ProductImage> images,
+                        List<ProductSpec> specs) {
 
                 return ProductDetailResponse.builder()
                                 .productId(product.getProductId())
@@ -956,6 +1028,7 @@ public class ProductServiceImpl implements ProductService {
                                 .categoryResponse(categoryMapper.toCategoryResponse(product.getCategory()))
                                 .images(buildImageResponses(images))
                                 .variants(buildVariantResponses(variants))
+                                .specs(buildSpecResponses(specs))
                                 .build();
         }
 
@@ -975,10 +1048,6 @@ public class ProductServiceImpl implements ProductService {
         @Transactional(readOnly = true)
         public PageableResponse<List<ProductResponse>> getAllProductForCustomer(Pageable pageable,
                         GetProductsRequest getAllProductRequest) {
-                System.out.println("====================================");
-                System.out.println(getAllProductRequest.getBrandId());
-                System.out.println(getAllProductRequest.getCategoryId());
-
                 // Lấy tất cả category con nếu có categoryId
                 Set<Integer> categoryIds = null;
                 Integer categoryId = getAllProductRequest.getCategoryId();
@@ -993,14 +1062,29 @@ public class ProductServiceImpl implements ProductService {
                         }
                 }
 
-                Page<Product> pageProducts = productRepository.searchProduct(
-                                getAllProductRequest.getSearch(),
-                                getAllProductRequest.getMinPrice(),
-                                getAllProductRequest.getMaxPrice(),
-                                getAllProductRequest.getBrandId(),
-                                categoryIds, // Truyền Set<Integer> thay vì Integer
-                                true,
-                                pageable);
+                var specFilters = ProductSpecification.parseSpecFilters(getAllProductRequest);
+                Page<Product> pageProducts;
+                if (specFilters.isEmpty()) {
+                        pageProducts = productRepository.searchProduct(
+                                        getAllProductRequest.getSearch(),
+                                        getAllProductRequest.getMinPrice(),
+                                        getAllProductRequest.getMaxPrice(),
+                                        getAllProductRequest.getBrandId(),
+                                        categoryIds,
+                                        true,
+                                        pageable);
+                } else {
+                        pageProducts = productRepository.findAll(
+                                        ProductSpecification.withFilters(
+                                                        getAllProductRequest.getSearch(),
+                                                        getAllProductRequest.getMinPrice(),
+                                                        getAllProductRequest.getMaxPrice(),
+                                                        getAllProductRequest.getBrandId(),
+                                                        categoryIds,
+                                                        true,
+                                                        specFilters),
+                                        pageable);
+                }
 
                 Map<Integer, String> thumbnails = getPageThumbnails(pageProducts.getContent());
                 List<ProductResponse> listProductResponse = pageProducts.getContent().stream()
@@ -1051,14 +1135,29 @@ public class ProductServiceImpl implements ProductService {
                         sortDir = order.getDirection().name();
                 }
 
-                Page<Product> pageProducts = productRepository.searchProduct(
-                                request.getSearch(),
-                                request.getMinPrice(),
-                                request.getMaxPrice(),
-                                request.getBrandId(),
-                                categoryIds, // Truyền Set<Integer> thay vì Integer
-                                request.getIsActive(),
-                                pageable);
+                var specFilters = ProductSpecification.parseSpecFilters(request);
+                Page<Product> pageProducts;
+                if (specFilters.isEmpty()) {
+                        pageProducts = productRepository.searchProduct(
+                                        request.getSearch(),
+                                        request.getMinPrice(),
+                                        request.getMaxPrice(),
+                                        request.getBrandId(),
+                                        categoryIds,
+                                        request.getIsActive(),
+                                        pageable);
+                } else {
+                        pageProducts = productRepository.findAll(
+                                        ProductSpecification.withFilters(
+                                                        request.getSearch(),
+                                                        request.getMinPrice(),
+                                                        request.getMaxPrice(),
+                                                        request.getBrandId(),
+                                                        categoryIds,
+                                                        request.getIsActive(),
+                                                        specFilters),
+                                        pageable);
+                }
 
                 Map<Integer, String> thumbnails = getPageThumbnails(pageProducts.getContent());
                 List<ProductForAdminResponse> listProductForAdminResponse = pageProducts.getContent()
@@ -1084,39 +1183,47 @@ public class ProductServiceImpl implements ProductService {
         }
 
         @Override
+        @Transactional(readOnly = true)
         public ProductDetailResponse getProductByIdForCustomer(Integer id) {
 
                 Product product = productRepository.findById(id)
-                                .orElseThrow(() -> new RuntimeException("Product Not Found"));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 if (!product.getIsActive()) {
-                        throw new RuntimeException("Product not found.");
+                        throw new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND);
                 }
 
                 List<ProductVariant> variants = productVariantRepository.findAllByProductWithAttributes(product);
 
                 List<ProductImage> images = productImageRepository.findAllByProduct(product);
 
+                List<ProductSpec> specs = productSpecRepository.findAllByProductOrderBySpecKeyAscSpecValueAsc(product);
+
                 return buildProductDetailResponse(
                                 product,
                                 variants,
-                                images);
+                                images,
+                                specs);
         }
 
         @Override
+        @Transactional(readOnly = true)
         public ProductDetailForAdminResponse getProductByIdForAdmin(Integer id) {
 
                 Product product = productRepository.findById(id)
-                                .orElseThrow(() -> new RuntimeException("Product Not Found"));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 List<ProductVariant> variants = productVariantRepository.findAllByProductWithAttributes(product);
 
                 List<ProductImage> images = productImageRepository.findAllByProduct(product);
 
+                List<ProductSpec> specs = productSpecRepository.findAllByProductOrderBySpecKeyAscSpecValueAsc(product);
+
                 ProductDetailResponse productDetailResponse = buildProductDetailResponse(
                                 product,
                                 variants,
-                                images);
+                                images,
+                                specs);
                 return ProductDetailForAdminResponse.builder()
                                 .productDetailResponse(productDetailResponse)
                                 .isActive(product.getIsActive())
@@ -1131,19 +1238,19 @@ public class ProductServiceImpl implements ProductService {
                         Integer productId2) {
 
                 if (productId1.equals(productId2)) {
-                        throw new RuntimeException("Cannot compare the same product.");
+                        throw new ConflictException(ErrorCode.CANNOT_COMPARE_THE_SAME_PRODUCT);
                 }
 
                 Product product1 = productRepository.findById(productId1)
-                                .orElseThrow(() -> new RuntimeException("Product not found."));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 Product product2 = productRepository.findById(productId2)
-                                .orElseThrow(() -> new RuntimeException("Product not found."));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 if (!product1.getCategory().getCategoryId()
                                 .equals(product2.getCategory().getCategoryId())) {
 
-                        throw new RuntimeException("Products must belong to the same category.");
+                        throw new ConflictException(ErrorCode.PRODUCTS_MUST_BELONG_TO_THE_SAME_CATEGORY);
                 }
 
                 return CompareProductResponse.builder()
@@ -1174,6 +1281,9 @@ public class ProductServiceImpl implements ProductService {
                         saveProductVariants(
                                         product,
                                         request.getVariants());
+                        saveProductSpecs(
+                                        product,
+                                        request.getSpecs());
                         entityManager.flush();
                         entityManager.clear();
 
@@ -1203,21 +1313,21 @@ public class ProductServiceImpl implements ProductService {
                                         newImages);
 
                         Product product = productRepository.findById(productId)
-                                        .orElseThrow(() -> new RuntimeException("Product not found."));
+                                        .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                         if (request.getExistingImages() != null && !request.getExistingImages().isEmpty()) {
                                 Set<String> currentImages = productImageRepository.findAllByProduct(product).stream()
                                                 .map(ProductImage::getImagePath).collect(Collectors.toSet());
                                 if (!currentImages.containsAll(request.getExistingImages())) {
-                                        throw new RuntimeException("Existing image does not belong to product.");
+                                        throw new BadRequestException(ErrorCode.EXISTING_IMAGE_DOES_NOT_BELONG_TO_PRODUCT);
                                 }
                         }
 
                         Brand brand = brandRepository.findById(request.getBrandId())
-                                        .orElseThrow(() -> new RuntimeException("Brand not found."));
+                                        .orElseThrow(() -> new NotFoundException(ErrorCode.BRAND_NOT_FOUND));
 
                         Category category = categoryRepository.findById(request.getCategoryId())
-                                        .orElseThrow(() -> new RuntimeException("Category not found."));
+                                        .orElseThrow(() -> new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND));
 
                         productMapper.updateProductFromRequest(request, product);
                         product.setBasePrice(Money.vnd(request.getBasePrice()));
@@ -1239,6 +1349,10 @@ public class ProductServiceImpl implements ProductService {
                                         product,
                                         request.getVariants());
 
+                        syncProductSpecs(
+                                        product,
+                                        request.getSpecs());
+
                         entityManager.flush();
                         entityManager.clear();
 
@@ -1259,7 +1373,7 @@ public class ProductServiceImpl implements ProductService {
                         UpdateProductStatusRequest request) {
 
                 Product product = productRepository.findById(productId)
-                                .orElseThrow(() -> new RuntimeException("Product not found."));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 product.setIsActive(request.getIsActive());
 

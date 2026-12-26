@@ -58,4 +58,7 @@ public class UpdateProductRequest {
     @NotEmpty(message = "Product must have at least one variant")
     @Valid
     private List<UpdateVariantRequest> variants;
+
+    @Valid
+    private List<ProductSpecRequest> specs;
 }

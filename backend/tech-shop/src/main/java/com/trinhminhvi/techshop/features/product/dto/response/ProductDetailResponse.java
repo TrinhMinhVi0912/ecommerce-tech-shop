@@ -25,4 +25,5 @@ public class ProductDetailResponse {
     private CategoryResponse categoryResponse;
     private List<ProductImageResponse> images;
     private List<ProductVariantResponse> variants;
+    private List<ProductSpecResponse> specs;
 }

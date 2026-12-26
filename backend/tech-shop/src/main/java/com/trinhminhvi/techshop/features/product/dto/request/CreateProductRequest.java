@@ -39,4 +39,7 @@ public class CreateProductRequest {
     @NotEmpty(message = "Product must have at least one variant")
     @Valid
     private List<CreateVariantRequest> variants;
+
+    @Valid
+    private List<ProductSpecRequest> specs;
 }

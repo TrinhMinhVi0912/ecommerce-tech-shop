@@ -1,9 +1,9 @@
 package com.trinhminhvi.techshop.features.product.dto.request;
 
 import java.math.BigDecimal;
+import java.util.List;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -37,6 +37,15 @@ public class GetProductsRequest {
     private Integer brandId;
 
     private Integer categoryId;
+
+    // Normalized specification filters (OR within same key, AND across keys)
+    private List<String> cpu;
+    private List<String> ram;
+    private List<String> gpu;
+    private List<String> screen;
+    private List<String> storage;
+    // Generic spec filter format: KEY:val1,val2 (repeatable)
+    private List<String> spec;
 
     // Chỉ Admin sử dụng
     private Boolean isActive;
