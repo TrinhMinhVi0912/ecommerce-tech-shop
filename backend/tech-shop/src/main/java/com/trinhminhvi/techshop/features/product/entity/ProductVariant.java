@@ -45,6 +45,10 @@ public class ProductVariant {
     @Column(nullable = false)
     private Integer stock;
 
+    @Column(name = "low_stock_threshold", nullable = false)
+    @Builder.Default
+    private Integer lowStockThreshold = 5;
+
     @Column(nullable = false)
     private String sku;
 
