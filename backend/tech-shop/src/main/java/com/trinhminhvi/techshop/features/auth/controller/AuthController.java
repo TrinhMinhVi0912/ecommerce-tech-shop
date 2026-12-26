@@ -1,5 +1,8 @@
 package com.trinhminhvi.techshop.features.auth.controller;
 
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.UnauthorizedException;
+
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -9,11 +12,15 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.trinhminhvi.techshop.features.auth.dto.request.ForgotPasswordRequest;
 import com.trinhminhvi.techshop.features.auth.dto.request.LoginRequest;
 import com.trinhminhvi.techshop.features.auth.dto.request.RegisterRequest;
+import com.trinhminhvi.techshop.features.auth.dto.request.ResetPasswordRequest;
 import com.trinhminhvi.techshop.features.auth.dto.response.LoginResponse;
 import com.trinhminhvi.techshop.features.auth.dto.response.RegisterResponse;
 import com.trinhminhvi.techshop.features.auth.service.AuthService;
+import com.trinhminhvi.techshop.features.auth.service.PasswordResetService;
+import jakarta.validation.Valid;
 import com.trinhminhvi.techshop.common.ApiResponse;
 import com.trinhminhvi.techshop.security.CustomUserDetails;
 import com.trinhminhvi.techshop.features.user.dto.response.UserDetailResponse;
@@ -30,6 +37,7 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 public class AuthController {
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<RegisterResponse>> register(@RequestBody RegisterRequest request) {
@@ -53,7 +61,7 @@ public class AuthController {
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new RuntimeException("Token is missing");
+            throw new UnauthorizedException(ErrorCode.TOKEN_IS_MISSING);
         }
 
         String token = authHeader.substring(7);
@@ -72,7 +80,7 @@ public class AuthController {
         String authHeader = request.getHeader("Authorization");
 
         if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-            throw new RuntimeException("Token is missing");
+            throw new UnauthorizedException(ErrorCode.TOKEN_IS_MISSING);
         }
 
         String token = authHeader.substring(7);
@@ -91,6 +99,29 @@ public class AuthController {
                 .success(true)
                 .message("Get current user successfully")
                 .data(authService.getCurrentUser(currentUser.getUserId()))
+                .build();
+    }
+
+    @PostMapping("/forgot-password")
+    public ApiResponse<Object> forgotPassword(
+            @RequestBody @Valid ForgotPasswordRequest request,
+            HttpServletRequest httpRequest) {
+        passwordResetService.requestPasswordReset(request, httpRequest.getRemoteAddr());
+        return ApiResponse.builder()
+                .success(true)
+                .message("If the email is registered, password reset instructions have been sent.")
+                .data(null)
+                .build();
+    }
+
+    @PostMapping("/reset-password")
+    public ApiResponse<Object> resetPassword(
+            @RequestBody @Valid ResetPasswordRequest request) {
+        passwordResetService.resetPassword(request);
+        return ApiResponse.builder()
+                .success(true)
+                .message("Password has been reset successfully. Please log in again.")
+                .data(null)
                 .build();
     }
 

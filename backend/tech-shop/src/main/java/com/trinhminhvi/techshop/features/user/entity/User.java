@@ -50,6 +50,9 @@ public class User {
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
+    @Column(name = "password_changed_at")
+    private LocalDateTime passwordChangedAt;
+
     @Column(name = "is_enabled", nullable = false)
     @Builder.Default
     private boolean enabled = true;
