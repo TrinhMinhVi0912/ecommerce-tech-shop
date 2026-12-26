@@ -1,5 +1,12 @@
 package com.trinhminhvi.techshop.features.auth.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.ForbiddenException;
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.UnauthorizedException;
+
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.Date;
@@ -43,16 +50,16 @@ public class AuthServiceImpl implements AuthService {
 
         // Check User Name
         if (userRepository.findByUserName(request.getUserName()).isPresent()) {
-            throw new RuntimeException("UserName already exist");
+            throw new ConflictException(ErrorCode.USERNAME_ALREADY_EXIST);
         }
 
         // Check email
         if (userRepository.findByEmail(request.getEmail()).isPresent()) {
-            throw new RuntimeException("Email already exist");
+            throw new ConflictException(ErrorCode.EMAIL_ALREADY_EXIST);
         }
         // Check phone
         if (userRepository.findByPhone(request.getPhone()).isPresent()) {
-            throw new RuntimeException("Phone number already exist");
+            throw new ConflictException(ErrorCode.PHONE_NUMBER_ALREADY_EXIST);
         }
         // map từ request sang user
         User user = userMapper.toUser(request);
@@ -62,7 +69,7 @@ public class AuthServiceImpl implements AuthService {
         user.setEnabled(true);
 
         Role role = roleRepository.findByName("USER").orElseThrow(
-                () -> new RuntimeException("Role not Found"));
+                () -> new NotFoundException(ErrorCode.ROLE_NOT_FOUND));
 
         user.setRole(role);
         user.setAvatarPath("/images/default.jpg");
@@ -75,12 +82,12 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public LoginResponse login(LoginRequest request) {
         User user = userRepository.findByUserName(request.getUserName())
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         if (!user.isEnabled()) {
-            throw new RuntimeException("Tài khoản đã bị khóa");
+            throw new ForbiddenException(ErrorCode.TAI_KHOAN_A_BI_KHOA);
         }
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid password");
+            throw new UnauthorizedException(ErrorCode.INVALID_PASSWORD);
         }
         String token = jwtService.generateToken(user);
         return LoginResponse
@@ -101,7 +108,7 @@ public class AuthServiceImpl implements AuthService {
 
         // check blacklist
         if (invalidTokenRepository.existsByToken(token)) {
-            throw new RuntimeException("Token already logged out");
+            throw new UnauthorizedException(ErrorCode.TOKEN_ALREADY_LOGGED_OUT);
         }
 
         Date expiration = jwtService.getExpiration(token);
@@ -122,7 +129,7 @@ public class AuthServiceImpl implements AuthService {
     public UserDetailResponse getCurrentUser(String userId) {
         // Lấy user từ token đã được xác thực
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // Map sang response
         UserDetailResponse userResponse = UserDetailResponse.builder()

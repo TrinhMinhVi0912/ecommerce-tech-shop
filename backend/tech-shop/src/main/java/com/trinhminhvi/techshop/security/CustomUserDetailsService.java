@@ -1,5 +1,6 @@
 package com.trinhminhvi.techshop.security;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;

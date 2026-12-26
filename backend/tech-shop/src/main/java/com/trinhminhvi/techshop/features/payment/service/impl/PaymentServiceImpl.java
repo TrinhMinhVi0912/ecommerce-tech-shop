@@ -1,5 +1,11 @@
 package com.trinhminhvi.techshop.features.payment.service.impl;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.InternalServerException;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -129,7 +135,7 @@ public class PaymentServiceImpl implements PaymentService {
                         hashData.append('&');
                     }
                 } catch (Exception e) {
-                    throw new RuntimeException("Error encoding payment parameters", e);
+                    throw new InternalServerException(ErrorCode.ERROR_ENCODING_PAYMENT_PARAMETERS, e);
                 }
             }
         }
@@ -143,31 +149,31 @@ public class PaymentServiceImpl implements PaymentService {
 
     private void validateCreateVnPayPayment(Order order, Payment payment) {
         if (order.getStatus() != OrderStatus.PENDING) {
-            throw new RuntimeException("Only pending orders can be paid.");
+            throw new BadRequestException(ErrorCode.ONLY_PENDING_ORDERS_CAN_BE_PAID);
         }
 
         if (payment == null) {
-            throw new RuntimeException("Payment not found.");
+            throw new NotFoundException(ErrorCode.PAYMENT_NOT_FOUND);
         }
 
         if (payment.getMethod() != PaymentMethod.VNPAY) {
-            throw new RuntimeException("Payment method is not VNPay.");
+            throw new BadRequestException(ErrorCode.PAYMENT_METHOD_IS_NOT_VNPAY);
         }
 
         if (payment.getStatus() == PaymentStatus.SUCCESS) {
-            throw new RuntimeException("Order has already been paid.");
+            throw new ConflictException(ErrorCode.ORDER_HAS_ALREADY_BEEN_PAID);
         }
 
         if (payment.getStatus() == PaymentStatus.CANCELLED) {
-            throw new RuntimeException("Payment has been cancelled.");
+            throw new BadRequestException(ErrorCode.PAYMENT_HAS_BEEN_CANCELLED);
         }
 
         if (payment.getStatus() == PaymentStatus.REFUND_PENDING) {
-            throw new RuntimeException("Payment is waiting for refund.");
+            throw new ConflictException(ErrorCode.PAYMENT_IS_WAITING_FOR_REFUND);
         }
 
         if (payment.getAmount() == null || payment.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException("Invalid payment amount.");
+            throw new BadRequestException(ErrorCode.INVALID_PAYMENT_AMOUNT);
         }
     }
 
@@ -179,15 +185,15 @@ public class PaymentServiceImpl implements PaymentService {
                 new HashMap<>(params),
                 vnPayConfig.getHashSecret())) {
 
-            throw new RuntimeException("Invalid VNPay signature.");
+            throw new BadRequestException(ErrorCode.INVALID_VNPAY_SIGNATURE);
         }
 
         if (!params.containsKey("vnp_TxnRef")) {
-            throw new RuntimeException("Missing order id.");
+            throw new BadRequestException(ErrorCode.MISSING_ORDER_ID);
         }
 
         if (!params.containsKey("vnp_ResponseCode")) {
-            throw new RuntimeException("Missing response code.");
+            throw new BadRequestException(ErrorCode.MISSING_RESPONSE_CODE);
         }
 
     }
@@ -208,9 +214,11 @@ public class PaymentServiceImpl implements PaymentService {
         Order order = payment.getOrder();
 
         if (order.getStatus() == OrderStatus.CANCELLED) {
-            payment.setStatus(PaymentStatus.PENDING);
             if ("00".equals(responseCode)) {
+                payment.setStatus(PaymentStatus.REFUND_PENDING);
                 payment.setPaidAt(LocalDateTime.now());
+            } else {
+                payment.setStatus(PaymentStatus.PENDING);
             }
             return;
         }
@@ -251,10 +259,10 @@ public class PaymentServiceImpl implements PaymentService {
             HttpServletRequest request) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Order order = orderRepository.findByOrderIdAndUser(orderId, user)
-                .orElseThrow(() -> new RuntimeException("Order not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ORDER_NOT_FOUND));
 
         Payment payment = order.getPayment();
 
@@ -280,15 +288,15 @@ public class PaymentServiceImpl implements PaymentService {
                 new HashMap<>(params),
                 vnPayConfig.getHashSecret())) {
 
-            throw new RuntimeException("Invalid VNPay signature.");
+            throw new BadRequestException(ErrorCode.INVALID_VNPAY_SIGNATURE);
         }
 
         if (!params.containsKey("vnp_TxnRef")) {
-            throw new RuntimeException("Missing order id.");
+            throw new BadRequestException(ErrorCode.MISSING_ORDER_ID);
         }
 
         if (!params.containsKey("vnp_ResponseCode")) {
-            throw new RuntimeException("Missing response code.");
+            throw new BadRequestException(ErrorCode.MISSING_RESPONSE_CODE);
         }
     }
 
@@ -306,7 +314,7 @@ public class PaymentServiceImpl implements PaymentService {
         String orderId = params.get("vnp_TxnRef");
 
         Payment payment = paymentRepository.findByOrderOrderId(orderId)
-                .orElseThrow(() -> new RuntimeException("Payment not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PAYMENT_NOT_FOUND));
 
         /*
          * Return URL chỉ là dự phòng thôi cập nhật chính vẫn là IPN
@@ -348,7 +356,7 @@ public class PaymentServiceImpl implements PaymentService {
             String orderId = params.get("vnp_TxnRef");
 
             Payment payment = paymentRepository.findByOrderOrderId(orderId)
-                    .orElseThrow(() -> new RuntimeException("Payment not found."));
+                    .orElseThrow(() -> new NotFoundException(ErrorCode.PAYMENT_NOT_FOUND));
 
             /*
              * Đã xử lý trước đó

@@ -1,5 +1,9 @@
 package com.trinhminhvi.techshop.features.category.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -53,7 +57,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional(readOnly = true)
     public CategoryResponse getCategoryById(Integer id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND));
 
         return categoryMapper.toCategoryResponse(category);
     }
@@ -64,7 +68,7 @@ public class CategoryServiceImpl implements CategoryService {
         String trimmedName = request.getName() != null ? request.getName().trim() : "";
 
         if (categoryRepository.existsByNameIgnoreCaseTrim(trimmedName)) {
-            throw new RuntimeException("Category name already exists.");
+            throw new ConflictException(ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
         }
 
         Category category = categoryMapper.toCategory(request);
@@ -72,7 +76,7 @@ public class CategoryServiceImpl implements CategoryService {
 
         if (request.getParentId() != null) {
             Category parentCategory = categoryRepository.findById(request.getParentId())
-                    .orElseThrow(() -> new RuntimeException("Parent category not found."));
+                    .orElseThrow(() -> new NotFoundException(ErrorCode.PARENT_CATEGORY_NOT_FOUND));
             category.setCategory(parentCategory);
         }
 
@@ -84,23 +88,23 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public CategoryResponse updateCategory(Integer id, UpdateCategoryRequest request) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND));
 
         String trimmedName = request.getName() != null ? request.getName().trim() : "";
 
         if (categoryRepository.existsByNameIgnoreCaseTrimAndCategoryIdNot(trimmedName, id)) {
-            throw new RuntimeException("Category name already exists.");
+            throw new ConflictException(ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
         }
 
         if (request.getParentId() != null) {
             if (request.getParentId().equals(id)) {
-                throw new RuntimeException("Category cannot be its own parent.");
+                throw new ConflictException(ErrorCode.CATEGORY_CANNOT_BE_ITS_OWN_PARENT);
             }
             Category parentCategory = categoryRepository.findById(request.getParentId())
-                    .orElseThrow(() -> new RuntimeException("Parent category not found."));
+                    .orElseThrow(() -> new NotFoundException(ErrorCode.PARENT_CATEGORY_NOT_FOUND));
 
             if (categoryRepository.findAllCategoryIdsByParentId(id).contains(request.getParentId())) {
-                throw new RuntimeException("Category cannot be a child of its own subcategory.");
+                throw new ConflictException(ErrorCode.CATEGORY_CANNOT_BE_A_CHILD_OF_ITS_OWN_SUBCATEGORY);
             }
 
             category.setCategory(parentCategory);
@@ -119,14 +123,14 @@ public class CategoryServiceImpl implements CategoryService {
     @Transactional
     public void deleteCategory(Integer id) {
         Category category = categoryRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Category not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CATEGORY_NOT_FOUND));
 
         if (categoryRepository.existsByCategoryCategoryId(id)) {
-            throw new RuntimeException("Category has child categories. Cannot delete.");
+            throw new ConflictException(ErrorCode.CATEGORY_HAS_CHILD_CATEGORIES_CANNOT_DELETE);
         }
 
         if (productRepository.existsByCategoryCategoryId(id)) {
-            throw new RuntimeException("Category contains products. Cannot delete.");
+            throw new ConflictException(ErrorCode.CATEGORY_CONTAINS_PRODUCTS_CANNOT_DELETE);
         }
 
         categoryRepository.delete(category);

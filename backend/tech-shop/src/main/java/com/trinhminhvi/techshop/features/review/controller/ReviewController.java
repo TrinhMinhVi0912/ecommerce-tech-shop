@@ -21,6 +21,8 @@ import com.trinhminhvi.techshop.features.review.dto.response.AddReviewResponse;
 import com.trinhminhvi.techshop.features.review.dto.response.ProductReviewResponse;
 import com.trinhminhvi.techshop.features.review.dto.response.UpdateReviewResponse;
 import com.trinhminhvi.techshop.features.review.service.ReviewService;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.UnauthorizedException;
 import com.trinhminhvi.techshop.security.CustomUserDetails;
 import com.trinhminhvi.techshop.security.JwtService;
 
@@ -78,10 +80,7 @@ public class ReviewController {
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
         if (currentUser == null) {
-            return ApiResponse.<AddReviewResponse>builder()
-                    .success(false)
-                    .message("User not authenticated. Please login to add review.")
-                    .build();
+            throw new UnauthorizedException(ErrorCode.REVIEW_AUTH_REQUIRED);
         }
 
         return ApiResponse.<AddReviewResponse>builder()
@@ -98,10 +97,7 @@ public class ReviewController {
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
         if (currentUser == null) {
-            return ApiResponse.<UpdateReviewResponse>builder()
-                    .success(false)
-                    .message("User not authenticated. Please login to update review.")
-                    .build();
+            throw new UnauthorizedException(ErrorCode.REVIEW_AUTH_REQUIRED);
         }
 
         return ApiResponse.<UpdateReviewResponse>builder()
@@ -117,10 +113,7 @@ public class ReviewController {
             @AuthenticationPrincipal CustomUserDetails currentUser) {
 
         if (currentUser == null) {
-            return ApiResponse.<Object>builder()
-                    .success(false)
-                    .message("User not authenticated. Please login to delete review.")
-                    .build();
+            throw new UnauthorizedException(ErrorCode.REVIEW_AUTH_REQUIRED);
         }
 
         reviewService.deleteReview(currentUser.getUserId(), productId);

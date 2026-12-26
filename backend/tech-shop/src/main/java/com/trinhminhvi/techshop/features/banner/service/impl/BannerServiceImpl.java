@@ -1,5 +1,11 @@
 package com.trinhminhvi.techshop.features.banner.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.InternalServerException;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -59,29 +65,29 @@ public class BannerServiceImpl implements BannerService {
 
         // Validate title
         if (title == null || title.isBlank()) {
-            throw new RuntimeException("Title is required.");
+            throw new BadRequestException(ErrorCode.TITLE_IS_REQUIRED);
         }
 
         if (bannerRepository.existsTitle(title)) {
-            throw new RuntimeException("Banner title already exists.");
+            throw new ConflictException(ErrorCode.BANNER_TITLE_ALREADY_EXISTS);
         }
 
         // Validate image
         if (image == null || image.isEmpty()) {
-            throw new RuntimeException("Banner image is required.");
+            throw new BadRequestException(ErrorCode.BANNER_IMAGE_IS_REQUIRED);
         }
 
         String originalFilename = image.getOriginalFilename();
 
         if (originalFilename == null || !originalFilename.contains(".")) {
-            throw new RuntimeException("Invalid image.");
+            throw new BadRequestException(ErrorCode.INVALID_IMAGE);
         }
 
         String extension = originalFilename.substring(
                 originalFilename.lastIndexOf('.') + 1);
 
         if (!ImageExtension.isSupported(extension)) {
-            throw new RuntimeException("Image format is not supported.");
+            throw new BadRequestException(ErrorCode.IMAGE_FORMAT_IS_NOT_SUPPORTED);
         }
 
         try {
@@ -122,7 +128,7 @@ public class BannerServiceImpl implements BannerService {
                     .build();
 
         } catch (IOException e) {
-            throw new RuntimeException("Upload banner image failed.");
+            throw new InternalServerException(ErrorCode.UPLOAD_BANNER_IMAGE_FAILED);
         }
     }
 
@@ -165,7 +171,7 @@ public class BannerServiceImpl implements BannerService {
             UpdateBannerStatusRequest request) {
 
         Banner banner = bannerRepository.findById(bannerId)
-                .orElseThrow(() -> new RuntimeException("Banner not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.BANNER_NOT_FOUND));
 
         banner.setIsActive(request.getActive());
         banner.setUpdatedAt(LocalDateTime.now());
@@ -187,7 +193,7 @@ public class BannerServiceImpl implements BannerService {
     public void deleteBanner(Integer bannerId) {
 
         Banner banner = bannerRepository.findById(bannerId)
-                .orElseThrow(() -> new RuntimeException("Banner not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.BANNER_NOT_FOUND));
 
         // Xóa file ảnh
         if (banner.getImagePath() != null && !banner.getImagePath().isBlank()) {

@@ -1,5 +1,10 @@
 package com.trinhminhvi.techshop.features.cart.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.math.BigDecimal;
 import com.trinhminhvi.techshop.util.Money;
 import java.util.ArrayList;
@@ -104,7 +109,7 @@ public class CartServiceImpl implements CartService {
     private void validateStock(ProductVariant variant, int quantity) {
 
         if (quantity > variant.getStock()) {
-            throw new RuntimeException("Insufficient stock");
+            throw new ConflictException(ErrorCode.INSUFFICIENT_STOCK);
         }
 
     }
@@ -116,7 +121,7 @@ public class CartServiceImpl implements CartService {
     public CartResponse getMyCart(String userId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Optional<Cart> optionalCart = cartRepository.findByUser(user);
 
@@ -163,23 +168,23 @@ public class CartServiceImpl implements CartService {
 
         // 1. Lấy User
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // 2. Lấy Variant
         ProductVariant variant = productVariantRepository.findById(request.getVariantId())
-                .orElseThrow(() -> new RuntimeException("Product variant not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_VARIANT_NOT_FOUND));
 
         if (!Boolean.TRUE.equals(variant.getIsActive())) {
-            throw new RuntimeException("Product variant is no longer available.");
+            throw new ConflictException(ErrorCode.PRODUCT_VARIANT_IS_NO_LONGER_AVAILABLE);
         }
         // 3. Kiểm tra số lượng hợp lệ
         if (request.getQuantity() == null || request.getQuantity() <= 0) {
-            throw new RuntimeException("Quantity must be greater than 0");
+            throw new BadRequestException(ErrorCode.QUANTITY_MUST_BE_GREATER_THAN_0);
         }
 
         // 4. Kiểm tra tồn kho
         if (request.getQuantity() > variant.getStock()) {
-            throw new RuntimeException("Insufficient stock");
+            throw new ConflictException(ErrorCode.INSUFFICIENT_STOCK);
         }
 
         // 5. Lấy Cart hoặc tạo mới
@@ -229,18 +234,18 @@ public class CartServiceImpl implements CartService {
             Integer cartItemId,
             UpdateCartItemRequest request) {
 
-        User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
+        User user = userRepository.findById(userId).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         CartItem cartItem = cartItemRepository.findById(cartItemId)
-                .orElseThrow(() -> new RuntimeException("Cart item not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CART_ITEM_NOT_FOUND));
 
         // Kiểm tra CartItem thuộc User hiện tại
         if (!cartItem.getCart().getUser().getUserId().equals(user.getUserId())) {
-            throw new RuntimeException("You cannot update this cart item");
+            throw new BadRequestException(ErrorCode.YOU_CANNOT_UPDATE_THIS_CART_ITEM);
         }
 
         if (request.getQuantity() == null || request.getQuantity() < 0) {
-            throw new RuntimeException("Quantity must be zero or greater");
+            throw new BadRequestException(ErrorCode.QUANTITY_MUST_BE_ZERO_OR_GREATER);
         }
 
         // quantity = 0 => xóa
@@ -264,15 +269,15 @@ public class CartServiceImpl implements CartService {
 
         // 1. Lấy User
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // 2. Lấy CartItem
         CartItem cartItem = cartItemRepository.findById(cartItemId)
-                .orElseThrow(() -> new RuntimeException("Cart item not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CART_ITEM_NOT_FOUND));
 
         // 3. Kiểm tra CartItem có thuộc User hiện tại không
         if (!cartItem.getCart().getUser().getUserId().equals(user.getUserId())) {
-            throw new RuntimeException("You cannot delete this cart item");
+            throw new BadRequestException(ErrorCode.YOU_CANNOT_DELETE_THIS_CART_ITEM);
         }
 
         // 4. Xóa CartItem

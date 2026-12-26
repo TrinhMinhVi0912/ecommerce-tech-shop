@@ -1,5 +1,8 @@
 package com.trinhminhvi.techshop.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trinhminhvi.techshop.common.ApiResponse;
+import com.trinhminhvi.techshop.exception.ErrorCode;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -31,10 +34,14 @@ public class SecurityConfig {
             "/brands/**",
             "/categories/**",
             "/products/*/*",
-            "/payment/vnpay/return"
+            "/payment/vnpay/return",
+            "/shipping/quote",
+            "/shipping/webhooks/**",
+            "/flash-sales/active"
     };
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final ObjectMapper objectMapper;
 
     @Value("${jwt.secret}")
     private String secretKey;
@@ -54,6 +61,11 @@ public class SecurityConfig {
                 
                 // Session
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint((request, response, exception) ->
+                                writeSecurityError(response, ErrorCode.AUTHENTICATION_REQUIRED))
+                        .accessDeniedHandler((request, response, exception) ->
+                                writeSecurityError(response, ErrorCode.ACCESS_DENIED)))
                 
                 // Authorize
                 .authorizeHttpRequests(auth -> auth
@@ -84,6 +96,15 @@ public class SecurityConfig {
                 UsernamePasswordAuthenticationFilter.class);
 
         return httpSecurity.build();
+    }
+
+    private void writeSecurityError(jakarta.servlet.http.HttpServletResponse response, ErrorCode errorCode)
+            throws java.io.IOException {
+        response.setStatus(errorCode.getStatus().value());
+        response.setContentType("application/json");
+        response.setCharacterEncoding("UTF-8");
+        objectMapper.writeValue(response.getWriter(),
+                ApiResponse.error(errorCode.getCode(), errorCode.getMessage()));
     }
 
     @Bean

@@ -1,5 +1,10 @@
 package com.trinhminhvi.techshop.features.coupon.service.impl;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -47,7 +52,7 @@ public class CouponServiceImpl implements CouponService {
             String code) {
 
         if (code == null || code.isBlank()) {
-            throw new RuntimeException("Coupon code cannot be blank.");
+            throw new BadRequestException(ErrorCode.COUPON_CODE_CANNOT_BE_BLANK);
         }
 
         String normalizedCode = CouponCodes.normalize(code);
@@ -63,7 +68,7 @@ public class CouponServiceImpl implements CouponService {
         }
 
         if (exists) {
-            throw new RuntimeException("Coupon code already exists.");
+            throw new ConflictException(ErrorCode.COUPON_CODE_ALREADY_EXISTS);
         }
     }
 
@@ -73,29 +78,25 @@ public class CouponServiceImpl implements CouponService {
             BigDecimal maximumDiscount) {
 
         if (discount.compareTo(BigDecimal.ZERO) <= 0) {
-            throw new RuntimeException(
-                    "Discount must be greater than zero.");
+            throw new BadRequestException(ErrorCode.DISCOUNT_MUST_BE_GREATER_THAN_ZERO);
         }
 
         if (discountType == DiscountType.PERCENT) {
 
             if (discount.compareTo(BigDecimal.valueOf(100)) > 0) {
-                throw new RuntimeException(
-                        "Percentage discount cannot exceed 100%.");
+                throw new BadRequestException(ErrorCode.PERCENTAGE_DISCOUNT_CANNOT_EXCEED_100);
             }
 
             if (maximumDiscount == null
                     || maximumDiscount.compareTo(BigDecimal.ZERO) <= 0) {
 
-                throw new RuntimeException(
-                        "Maximum discount is required for percentage coupons.");
+                throw new BadRequestException(ErrorCode.MAXIMUM_DISCOUNT_IS_REQUIRED_FOR_PERCENTAGE_COUPONS);
             }
 
         } else {
 
             if (maximumDiscount != null) {
-                throw new RuntimeException(
-                        "Maximum discount must be null for fixed discount coupons.");
+                throw new BadRequestException(ErrorCode.MAXIMUM_DISCOUNT_MUST_BE_NULL_FOR_FIXED_DISCOUNT_COUPONS);
             }
         }
     }
@@ -103,8 +104,7 @@ public class CouponServiceImpl implements CouponService {
     private void validateQuantity(Integer quantity) {
 
         if (quantity == null || quantity <= 0) {
-            throw new RuntimeException(
-                    "Coupon quantity must be greater than zero.");
+            throw new BadRequestException(ErrorCode.COUPON_QUANTITY_MUST_BE_GREATER_THAN_ZERO);
         }
     }
 
@@ -113,8 +113,7 @@ public class CouponServiceImpl implements CouponService {
         if (minimumOrder == null
                 || minimumOrder.compareTo(BigDecimal.ZERO) < 0) {
 
-            throw new RuntimeException(
-                    "Minimum order cannot be negative.");
+            throw new BadRequestException(ErrorCode.MINIMUM_ORDER_CANNOT_BE_NEGATIVE);
         }
     }
 
@@ -123,16 +122,15 @@ public class CouponServiceImpl implements CouponService {
             LocalDateTime expireDate) {
 
         if (startDate == null) {
-            throw new RuntimeException("Start date is required.");
+            throw new BadRequestException(ErrorCode.START_DATE_IS_REQUIRED);
         }
 
         if (expireDate == null) {
-            throw new RuntimeException("Expire date is required.");
+            throw new BadRequestException(ErrorCode.EXPIRE_DATE_IS_REQUIRED);
         }
 
         if (!startDate.isBefore(expireDate)) {
-            throw new RuntimeException(
-                    "Expire date must be after start date.");
+            throw new BadRequestException(ErrorCode.EXPIRE_DATE_MUST_BE_AFTER_START_DATE);
         }
     }
 
@@ -217,7 +215,7 @@ public class CouponServiceImpl implements CouponService {
             UpdateCouponRequest request) {
 
         Coupon coupon = couponRepository.findById(couponId)
-                .orElseThrow(() -> new RuntimeException("Coupon not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COUPON_NOT_FOUND));
 
         validateUpdateCoupon(couponId, request);
 
@@ -244,7 +242,7 @@ public class CouponServiceImpl implements CouponService {
     public CouponDetailResponse getCouponById(Integer couponId) {
 
         Coupon coupon = couponRepository.findById(couponId)
-                .orElseThrow(() -> new RuntimeException("Coupon not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COUPON_NOT_FOUND));
 
         return couponMapper.toCouponDetailResponse(coupon);
     }
@@ -297,7 +295,7 @@ public class CouponServiceImpl implements CouponService {
             UpdateCouponStatusRequest request) {
 
         Coupon coupon = couponRepository.findById(couponId)
-                .orElseThrow(() -> new RuntimeException("Coupon not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COUPON_NOT_FOUND));
 
         coupon.setActive(request.getActive());
 
@@ -316,7 +314,7 @@ public class CouponServiceImpl implements CouponService {
             GetCouponUsageRequest request) {
 
         if (!couponRepository.existsById(couponId)) {
-            throw new RuntimeException("Coupon not found.");
+            throw new NotFoundException(ErrorCode.COUPON_NOT_FOUND);
         }
 
         Page<CouponUsage> pageCouponUsage = couponUsageRepository.findCouponUsages(

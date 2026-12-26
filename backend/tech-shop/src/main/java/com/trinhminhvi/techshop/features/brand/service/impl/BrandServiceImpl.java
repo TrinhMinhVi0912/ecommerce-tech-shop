@@ -1,5 +1,9 @@
 package com.trinhminhvi.techshop.features.brand.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -52,7 +56,7 @@ public class BrandServiceImpl implements BrandService {
     @Transactional(readOnly = true)
     public BrandResponse getBrandById(Integer id) {
         Brand brand = brandRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Brand not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.BRAND_NOT_FOUND));
 
         return brandMapper.toBrandResponse(brand);
     }
@@ -63,7 +67,7 @@ public class BrandServiceImpl implements BrandService {
         String trimmedName = request.getName() != null ? request.getName().trim() : "";
 
         if (brandRepository.existsByNameIgnoreCaseTrim(trimmedName)) {
-            throw new RuntimeException("Brand name already exists.");
+            throw new ConflictException(ErrorCode.BRAND_NAME_ALREADY_EXISTS);
         }
 
         Brand brand = brandMapper.toBrand(request);
@@ -77,12 +81,12 @@ public class BrandServiceImpl implements BrandService {
     @Transactional
     public BrandResponse updateBrand(Integer id, UpdateBrandRequest request) {
         Brand brand = brandRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Brand not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.BRAND_NOT_FOUND));
 
         String trimmedName = request.getName() != null ? request.getName().trim() : "";
 
         if (brandRepository.existsByNameIgnoreCaseTrimAndBrandIdNot(trimmedName, id)) {
-            throw new RuntimeException("Brand name already exists.");
+            throw new ConflictException(ErrorCode.BRAND_NAME_ALREADY_EXISTS);
         }
 
         brandMapper.updateBrandFromRequest(request, brand);
@@ -96,10 +100,10 @@ public class BrandServiceImpl implements BrandService {
     @Transactional
     public void deleteBrand(Integer id) {
         Brand brand = brandRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Brand not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.BRAND_NOT_FOUND));
 
         if (productRepository.existsByBrandBrandId(id)) {
-            throw new RuntimeException("Brand contains products. Cannot delete.");
+            throw new ConflictException(ErrorCode.BRAND_CONTAINS_PRODUCTS_CANNOT_DELETE);
         }
 
         brandRepository.delete(brand);

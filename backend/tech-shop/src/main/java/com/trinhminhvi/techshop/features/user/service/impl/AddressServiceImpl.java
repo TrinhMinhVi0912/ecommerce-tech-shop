@@ -1,5 +1,8 @@
 package com.trinhminhvi.techshop.features.user.service.impl;
 
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import org.springframework.stereotype.Service;
 import com.trinhminhvi.techshop.features.user.dto.request.AddAddressRequest;
 import com.trinhminhvi.techshop.features.user.dto.request.UpdateAddressRequest;
@@ -25,10 +28,10 @@ public class AddressServiceImpl implements AddressService {
 
     private Address getAddressOfCurrentUser(String userId, Integer addressId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         return addressRepository.findByAddressIdAndUser(addressId, user)
-                .orElseThrow(() -> new RuntimeException("Address not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ADDRESS_NOT_FOUND));
     }
 
     @Override
@@ -37,7 +40,7 @@ public class AddressServiceImpl implements AddressService {
 
         // Lấy thông tin người dùng
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // Chuyển Request sang Entity
         Address address = addressMapper.toAddress(request);
@@ -72,12 +75,12 @@ public class AddressServiceImpl implements AddressService {
 
         // Lấy User
         User user = userRepository.findById(userId)
-        .orElseThrow(() -> new RuntimeException("User not found"));
+        .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // // Lấy Address của chính User
         // Address address = addressRepository
         // .findByAddressIdAndUser(addressId, user)
-        // .orElseThrow(() -> new RuntimeException("Address not found"));
+        // .orElseThrow(() -> new NotFoundException(ErrorCode.ADDRESS_NOT_FOUND));
 
         Address address = getAddressOfCurrentUser(userId, addressId);
 
@@ -108,11 +111,11 @@ public class AddressServiceImpl implements AddressService {
             UpdateAddressRequest request) {
 
         // User user = userRepository.findById(userId)
-        // .orElseThrow(() -> new RuntimeException("User not found"));
+        // .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // Address address = addressRepository
         // .findByAddressIdAndUser(addressId, user)
-        // .orElseThrow(() -> new RuntimeException("Address not found"));
+        // .orElseThrow(() -> new NotFoundException(ErrorCode.ADDRESS_NOT_FOUND));
 
         Address address = getAddressOfCurrentUser(userId, addressId);
 
@@ -131,12 +134,12 @@ public class AddressServiceImpl implements AddressService {
 
         // Lấy User
         User user = userRepository.findById(userId)
-        .orElseThrow(() -> new RuntimeException("User not found"));
+        .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // // Lấy Address của User
         // Address address = addressRepository
         // .findByAddressIdAndUser(addressId, user)
-        // .orElseThrow(() -> new RuntimeException("Address not found"));
+        // .orElseThrow(() -> new NotFoundException(ErrorCode.ADDRESS_NOT_FOUND));
 
         Address address = getAddressOfCurrentUser(userId, addressId);
 

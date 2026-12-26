@@ -1,6 +1,8 @@
 package com.trinhminhvi.techshop.features.payment.helper;
 
 import jakarta.servlet.http.HttpServletRequest;
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -43,10 +45,10 @@ public class VnPayHelper {
      * Thuật toán HMAC SHA512 của VNPay (Giống Config.hmacSHA512 trong vnpay_jsp)
      */
     public String hmacSHA512(final String key, final String data) {
+        if (key == null || data == null) {
+            throw new BadRequestException(ErrorCode.PAYMENT_HASH_INPUT_REQUIRED);
+        }
         try {
-            if (key == null || data == null) {
-                throw new NullPointerException();
-            }
             final Mac hmac512 = Mac.getInstance("HmacSHA512");
             byte[] hmacKeyBytes = key.getBytes(StandardCharsets.UTF_8);
             final SecretKeySpec secretKey = new SecretKeySpec(hmacKeyBytes, "HmacSHA512");

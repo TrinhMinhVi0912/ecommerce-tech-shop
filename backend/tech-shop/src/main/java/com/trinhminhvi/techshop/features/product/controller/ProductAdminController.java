@@ -1,5 +1,8 @@
 package com.trinhminhvi.techshop.features.product.controller;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.util.List;
 
 import org.springframework.data.domain.PageRequest;
@@ -50,7 +53,7 @@ public class ProductAdminController {
         try {
             T request = objectMapper.readValue(json, type);
             if (request == null) {
-                throw new IllegalArgumentException("Product is required.");
+                throw new BadRequestException(ErrorCode.PRODUCT_IS_REQUIRED);
             }
             var violations = validator.validate(request);
             if (!violations.isEmpty()) {
@@ -58,7 +61,7 @@ public class ProductAdminController {
             }
             return request;
         } catch (JsonProcessingException ex) {
-            throw new IllegalArgumentException("Invalid product JSON.", ex);
+            throw new BadRequestException(ErrorCode.INVALID_PRODUCT_JSON, ex);
         }
     }
 

@@ -1,5 +1,8 @@
 package com.trinhminhvi.techshop.features.dashboard.service.impl;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -43,7 +46,7 @@ public class DashboardServiceImpl implements DashboardService {
     private List<RevenueItemResponse> buildMonthlyRevenue(Integer year) {
 
         if (year == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         List<Object[]> result = orderRepository.revenueByMonth(year);
@@ -73,7 +76,7 @@ public class DashboardServiceImpl implements DashboardService {
     private List<RevenueItemResponse> buildQuarterRevenue(Integer year) {
 
         if (year == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         List<Object[]> result = orderRepository.revenueByQuarter(year);
@@ -116,7 +119,7 @@ public class DashboardServiceImpl implements DashboardService {
     private List<OrderStatisticItemResponse> buildWeeklyOrders(Integer year) {
 
         if (year == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         List<Object[]> result = orderRepository.orderByWeek(year);
@@ -147,7 +150,7 @@ public class DashboardServiceImpl implements DashboardService {
     private List<OrderStatisticItemResponse> buildMonthlyOrders(Integer year) {
 
         if (year == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         List<Object[]> result = orderRepository.orderByMonth(year);
@@ -177,7 +180,7 @@ public class DashboardServiceImpl implements DashboardService {
     private List<OrderStatisticItemResponse> buildQuarterOrders(Integer year) {
 
         if (year == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         List<Object[]> result = orderRepository.orderByQuarter(year);
@@ -221,11 +224,11 @@ public class DashboardServiceImpl implements DashboardService {
             TopProductRequest request) {
 
         if (request.getType() == null) {
-            throw new RuntimeException("Dashboard type is required.");
+            throw new BadRequestException(ErrorCode.DASHBOARD_TYPE_IS_REQUIRED);
         }
 
         if (request.getYear() == null) {
-            throw new RuntimeException("Year is required.");
+            throw new BadRequestException(ErrorCode.YEAR_IS_REQUIRED);
         }
 
         switch (request.getType()) {
@@ -233,22 +236,22 @@ public class DashboardServiceImpl implements DashboardService {
             case MONTH -> {
 
                 if (request.getMonth() == null) {
-                    throw new RuntimeException("Month is required.");
+                    throw new BadRequestException(ErrorCode.MONTH_IS_REQUIRED);
                 }
 
                 if (request.getMonth() < 1 || request.getMonth() > 12) {
-                    throw new RuntimeException("Month must be from 1 to 12.");
+                    throw new BadRequestException(ErrorCode.MONTH_MUST_BE_FROM_1_TO_12);
                 }
             }
 
             case QUARTER -> {
 
                 if (request.getQuarter() == null) {
-                    throw new RuntimeException("Quarter is required.");
+                    throw new BadRequestException(ErrorCode.QUARTER_IS_REQUIRED);
                 }
 
                 if (request.getQuarter() < 1 || request.getQuarter() > 4) {
-                    throw new RuntimeException("Quarter must be from 1 to 4.");
+                    throw new BadRequestException(ErrorCode.QUARTER_MUST_BE_FROM_1_TO_4);
                 }
             }
 
@@ -325,7 +328,7 @@ public class DashboardServiceImpl implements DashboardService {
                 items = buildYearRevenue();
 
             default ->
-                throw new RuntimeException("Unsupported dashboard period");
+                throw new BadRequestException(ErrorCode.UNSUPPORTED_DASHBOARD_PERIOD);
         }
 
         BigDecimal totalRevenue = items.stream()
@@ -360,7 +363,7 @@ public class DashboardServiceImpl implements DashboardService {
                 items = buildYearOrders();
 
             default ->
-                throw new RuntimeException("Unsupported dashboard period");
+                throw new BadRequestException(ErrorCode.UNSUPPORTED_DASHBOARD_PERIOD);
         }
 
         Long totalOrders = items.stream()
@@ -422,7 +425,7 @@ public class DashboardServiceImpl implements DashboardService {
             }
 
             default ->
-                throw new RuntimeException("Unsupported dashboard type");
+                throw new BadRequestException(ErrorCode.UNSUPPORTED_DASHBOARD_TYPE);
         }
 
         List<Object[]> result = orderItemRepository.findTopSellingProducts(

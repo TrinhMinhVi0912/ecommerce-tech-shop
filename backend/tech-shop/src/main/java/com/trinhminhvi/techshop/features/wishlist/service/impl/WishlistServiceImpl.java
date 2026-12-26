@@ -1,5 +1,9 @@
 package com.trinhminhvi.techshop.features.wishlist.service.impl;
 
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -38,13 +42,13 @@ public class WishlistServiceImpl implements WishlistService {
             Integer productId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Product not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
         if (wishlistRepository.existsByUserAndProduct(user, product)) {
-            throw new RuntimeException("Product already exists in wishlist.");
+            throw new ConflictException(ErrorCode.PRODUCT_ALREADY_EXISTS_IN_WISHLIST);
         }
 
         Wishlist wishlist = Wishlist.builder()
@@ -65,13 +69,13 @@ public class WishlistServiceImpl implements WishlistService {
             Integer productId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Product not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
         if (!wishlistRepository.existsByUserAndProduct(user, product)) {
-            throw new RuntimeException("Product not found in wishlist.");
+            throw new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND_IN_WISHLIST);
         }
 
         wishlistRepository.deleteByUserAndProduct(user, product);
@@ -84,7 +88,7 @@ public class WishlistServiceImpl implements WishlistService {
             GetMyWishlistRequest request) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // Sort sort = Sort.by(
         //         Sort.Direction.fromString(request.getSortDir()),

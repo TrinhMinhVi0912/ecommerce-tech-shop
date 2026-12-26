@@ -1,5 +1,9 @@
 package com.trinhminhvi.techshop.features.review.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
@@ -126,15 +130,15 @@ public class ReviewServiceImpl implements ReviewService {
         public AddReviewResponse addReview(String userId, Integer productId, AddReviewRequest addReviewRequest) {
 
                 // lay user thong qua userid
-                User user = userRepository.findById(userId).orElseThrow(() -> new RuntimeException("User not found"));
+                User user = userRepository.findById(userId).orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
                 // lay product thong qua productid -> thuong lay tren thanh url
                 Product product = productRepository.findById(productId)
-                                .orElseThrow(() -> new RuntimeException("product not found"));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
 
                 // kiem tra xem user da review chua
                 if (reviewRepository.existsByUserAndProduct(user, product)) {
-                        throw new RuntimeException("You already review this product");
+                        throw new ConflictException(ErrorCode.YOU_ALREADY_REVIEW_THIS_PRODUCT);
                 }
 
                 Review review = Review.builder()
@@ -164,7 +168,7 @@ public class ReviewServiceImpl implements ReviewService {
                         UpdateReviewRequest updateReviewRequest) {
 
                 Review review = reviewRepository.findByUserUserIdAndProductProductId(userId, productId)
-                                .orElseThrow(() -> new RuntimeException("Review not found"));
+                                .orElseThrow(() -> new NotFoundException(ErrorCode.REVIEW_NOT_FOUND));
 
                 if (updateReviewRequest.getRating() != null) {
                         review.setRating(updateReviewRequest.getRating());

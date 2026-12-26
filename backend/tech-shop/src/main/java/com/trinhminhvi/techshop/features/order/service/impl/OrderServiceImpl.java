@@ -1,5 +1,11 @@
 package com.trinhminhvi.techshop.features.order.service.impl;
 
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ConflictException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.InternalServerException;
+import com.trinhminhvi.techshop.exception.NotFoundException;
+
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -98,7 +104,7 @@ public class OrderServiceImpl implements OrderService {
         if (request.getUseSavedAddress()) {
 
             if (request.getAddressId() == null) {
-                throw new RuntimeException("Address is required.");
+                throw new BadRequestException(ErrorCode.ADDRESS_IS_REQUIRED);
             }
 
         } else {
@@ -106,22 +112,22 @@ public class OrderServiceImpl implements OrderService {
             NewAddressRequest address = request.getNewAddress();
 
             if (address == null) {
-                throw new RuntimeException("New address is required.");
+                throw new BadRequestException(ErrorCode.NEW_ADDRESS_IS_REQUIRED);
             }
 
             if (address.getAddressLine() == null
                     || address.getAddressLine().isBlank()) {
-                throw new RuntimeException("Address line is required.");
+                throw new BadRequestException(ErrorCode.ADDRESS_LINE_IS_REQUIRED);
             }
 
             if (address.getDistrict() == null
                     || address.getDistrict().isBlank()) {
-                throw new RuntimeException("District is required.");
+                throw new BadRequestException(ErrorCode.DISTRICT_IS_REQUIRED);
             }
 
             if (address.getCity() == null
                     || address.getCity().isBlank()) {
-                throw new RuntimeException("City is required.");
+                throw new BadRequestException(ErrorCode.CITY_IS_REQUIRED);
             }
 
             if (request.getSaveNewAddress() == null) {
@@ -149,7 +155,7 @@ public class OrderServiceImpl implements OrderService {
 
         Address address = addressRepository
                 .findByAddressIdAndUser(request.getAddressId(), user)
-                .orElseThrow(() -> new RuntimeException("Address not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ADDRESS_NOT_FOUND));
 
         return CheckoutAddress.builder()
                 .receiverName(
@@ -244,14 +250,14 @@ public class OrderServiceImpl implements OrderService {
             CheckoutRequest request) {
 
         Integer cartId = cartRepository.findCartIdByUser(user)
-                .orElseThrow(() -> new RuntimeException("Cart not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.CART_NOT_FOUND));
 
         List<CartItem> cartItems = cartItemRepository.findCheckoutItems(
                 cartId,
                 request.getCartItemIds());
 
         if (cartItems.size() != request.getCartItemIds().size()) {
-            throw new RuntimeException("Some cart items do not exist.");
+            throw new BadRequestException(ErrorCode.SOME_CART_ITEMS_DO_NOT_EXIST);
         }
 
         return cartItems;
@@ -264,7 +270,7 @@ public class OrderServiceImpl implements OrderService {
         }
         List<ProductVariant> variants = productVariantRepository.findAllByIdForUpdate(ids);
         if (variants.size() != ids.size()) {
-            throw new RuntimeException("Product variant not found.");
+            throw new NotFoundException(ErrorCode.PRODUCT_VARIANT_NOT_FOUND);
         }
         return variants.stream().collect(Collectors.toMap(ProductVariant::getVariantId, Function.identity()));
     }
@@ -283,12 +289,10 @@ public class OrderServiceImpl implements OrderService {
             ProductVariant variant = cartItem.getProductVariant();
 
             if (!Boolean.TRUE.equals(variant.getIsActive())) {
-                throw new RuntimeException("Product variant is no longer available.");
+                throw new ConflictException(ErrorCode.PRODUCT_VARIANT_IS_NO_LONGER_AVAILABLE);
             }
             if (variant.getStock() < cartItem.getQuantity()) {
-                throw new RuntimeException(
-                        variant.getProduct().getName()
-                                + " does not have enough stock.");
+                throw new ConflictException(ErrorCode.INSUFFICIENT_STOCK_DYNAMIC, variant.getProduct().getName() + " does not have enough stock.");
             }
 
         }
@@ -338,35 +342,36 @@ public class OrderServiceImpl implements OrderService {
         }
 
         Coupon coupon = couponRepository.findByCodeForUpdate(CouponCodes.normalize(request.getCouponCode()))
-                .orElseThrow(() -> new RuntimeException("Mã giảm giá không tồn tại"));
+                .orElseThrow(() -> new BadRequestException(ErrorCode.MA_GIAM_GIA_KHONG_TON_TAI));
 
         if (!coupon.getActive()) {
-            throw new RuntimeException("Mã giảm giá không tồn tại");
+            throw new BadRequestException(ErrorCode.MA_GIAM_GIA_KHONG_TON_TAI);
         }
 
         LocalDateTime now = LocalDateTime.now();
 
         if (coupon.getStartDate() != null && now.isBefore(coupon.getStartDate())) {
-            throw new RuntimeException("Mã giảm giá không tồn tại");
+            throw new BadRequestException(ErrorCode.MA_GIAM_GIA_KHONG_TON_TAI);
         }
 
         if (coupon.getExpireDate() != null && now.isAfter(coupon.getExpireDate())) {
-            throw new RuntimeException("Mã giảm giá đã hết hạn");
+            throw new BadRequestException(ErrorCode.MA_GIAM_GIA_A_HET_HAN);
         }
 
         if (coupon.getQuantity() <= 0) {
-            throw new RuntimeException("Coupon đã hết số lần sử dụng");
+            throw new BadRequestException(ErrorCode.COUPON_A_HET_SO_LAN_SU_DUNG);
         }
 
         if (priceSummary.getTotalPrice().compareTo(coupon.getMinimumOrder()) < 0) {
-            throw new RuntimeException(
+            throw new BadRequestException(
+                    ErrorCode.COUPON_MINIMUM_ORDER_NOT_MET,
                     "Đơn hàng nhỏ nhất để áp dụng mã giảm giá là " + coupon.getMinimumOrder());
         }
 
         boolean used = couponUsageRepository.findUsageForUpdate(user, coupon).isPresent();
 
         if (used) {
-            throw new RuntimeException("Bạn đã sử dụng mã giảm giá");
+            throw new BadRequestException(ErrorCode.BAN_A_SU_DUNG_MA_GIAM_GIA);
         }
 
         return coupon;
@@ -557,7 +562,7 @@ public class OrderServiceImpl implements OrderService {
         int deleted = cartItemRepository.deleteAllNative(ids);
 
         if (deleted != ids.size()) {
-            throw new RuntimeException("Delete cart items failed.");
+            throw new InternalServerException(ErrorCode.DELETE_CART_ITEMS_FAILED);
         }
     }
 
@@ -705,7 +710,7 @@ public class OrderServiceImpl implements OrderService {
         try {
             return SNAPSHOT_MAPPER.writeValueAsString(mapVariantAttributes(attributes));
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Cannot save order attributes.", ex);
+            throw new InternalServerException(ErrorCode.CANNOT_SAVE_ORDER_ATTRIBUTES, ex);
         }
     }
 
@@ -717,7 +722,7 @@ public class OrderServiceImpl implements OrderService {
             return SNAPSHOT_MAPPER.readValue(item.getAttributesSnapshot(),
                     new TypeReference<List<VariantAttributeResponse>>() {});
         } catch (JsonProcessingException ex) {
-            throw new IllegalStateException("Cannot read order attributes.", ex);
+            throw new InternalServerException(ErrorCode.CANNOT_READ_ORDER_ATTRIBUTES, ex);
         }
     }
 
@@ -812,8 +817,7 @@ public class OrderServiceImpl implements OrderService {
         if (order.getStatus() != OrderStatus.PENDING
                 && order.getStatus() != OrderStatus.CONFIRMED
                 && order.getStatus() != OrderStatus.PROCESSING) {
-            throw new RuntimeException(
-                    "Only orders before shipping can be cancelled.");
+            throw new ConflictException(ErrorCode.ONLY_ORDERS_BEFORE_SHIPPING_CAN_BE_CANCELLED);
         }
     }
 
@@ -878,7 +882,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         coupon = couponRepository.findByIdForUpdate(coupon.getCouponId())
-                .orElseThrow(() -> new RuntimeException("Coupon not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.COUPON_NOT_FOUND));
         if (couponUsageRepository.deleteByOrder(order) == 0) {
             return;
         }
@@ -905,7 +909,7 @@ public class OrderServiceImpl implements OrderService {
             case COMPLETED, CANCELLED -> null;
         };
         if (next == null || next != expected) {
-            throw new RuntimeException("Invalid order status transition.");
+            throw new ConflictException(ErrorCode.INVALID_ORDER_STATUS_TRANSITION);
         }
     }
 
@@ -918,7 +922,7 @@ public class OrderServiceImpl implements OrderService {
             GetMyOrdersRequest request) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Page<Order> orderPage = getOrderPage(user, request);
 
@@ -942,10 +946,10 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailResponse getMyOrderDetail(String userId, String orderId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Order order = orderRepository.findOrderDetail(orderId, user)
-                .orElseThrow(() -> new RuntimeException("Order not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ORDER_NOT_FOUND));
 
         loadOrderItemAttributes(order);
         return buildOrderDetailResponse(order);
@@ -958,7 +962,7 @@ public class OrderServiceImpl implements OrderService {
     public CheckoutResponse checkout(String userId, CheckoutRequest request) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         validateCheckoutRequest(request);
 
@@ -1013,10 +1017,10 @@ public class OrderServiceImpl implements OrderService {
     public void cancelOrder(String userId, String orderId) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         Order order = orderRepository.findByIdAndUserForUpdate(orderId, user)
-                .orElseThrow(() -> new RuntimeException("Order not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ORDER_NOT_FOUND));
 
         validateCancelable(order);
 
@@ -1064,7 +1068,7 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailResponse getOrderDetailForAdmin(String orderId) {
 
         Order order = orderRepository.findOrderDetailForAdmin(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ORDER_NOT_FOUND));
 
         loadOrderItemAttributes(order);
         return buildOrderDetailResponse(order);
@@ -1075,7 +1079,7 @@ public class OrderServiceImpl implements OrderService {
     public void updateOrderStatusForAdmin(String orderId, UpdateOrderStatusRequest request) {
 
         Order order = orderRepository.findByIdForUpdate(orderId)
-                .orElseThrow(() -> new RuntimeException("Order not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ORDER_NOT_FOUND));
 
         OrderStatus currentStatus = order.getStatus();
         OrderStatus newStatus = request.getStatus();

@@ -1,5 +1,12 @@
 package com.trinhminhvi.techshop.features.user.service.impl;
 
+import com.trinhminhvi.techshop.exception.NotFoundException;
+import com.trinhminhvi.techshop.exception.BadRequestException;
+import com.trinhminhvi.techshop.exception.ErrorCode;
+import com.trinhminhvi.techshop.exception.ForbiddenException;
+import com.trinhminhvi.techshop.exception.InternalServerException;
+import com.trinhminhvi.techshop.exception.UnauthorizedException;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -47,26 +54,25 @@ public class UserServiceImpl implements UserService {
     private void validateAvatar(MultipartFile avatar) {
 
         if (avatar == null || avatar.isEmpty()) {
-            throw new RuntimeException("Avatar cannot be empty.");
+            throw new BadRequestException(ErrorCode.AVATAR_CANNOT_BE_EMPTY);
         }
 
         String filename = avatar.getOriginalFilename();
 
         if (filename == null || !filename.contains(".")) {
-            throw new RuntimeException("Invalid avatar file.");
+            throw new BadRequestException(ErrorCode.INVALID_AVATAR_FILE);
         }
 
         String extension = filename.substring(filename.lastIndexOf('.') + 1);
 
         if (!ImageExtension.isSupported(extension)) {
-            throw new RuntimeException(
-                    "Only jpg, jpeg, png and webp images are allowed.");
+            throw new BadRequestException(ErrorCode.ONLY_JPG_JPEG_PNG_AND_WEBP_IMAGES_ARE_ALLOWED);
         }
 
         long maxSize = 5 * 1024 * 1024L; // 5MB
 
         if (avatar.getSize() > maxSize) {
-            throw new RuntimeException("Avatar size must not exceed 5MB.");
+            throw new BadRequestException(ErrorCode.AVATAR_SIZE_MUST_NOT_EXCEED_5MB);
         }
     }
 
@@ -97,7 +103,7 @@ public class UserServiceImpl implements UserService {
             return "/images/avatars/" + newFileName;
 
         } catch (IOException e) {
-            throw new RuntimeException("Upload avatar failed.", e);
+            throw new InternalServerException(ErrorCode.UPLOAD_AVATAR_FAILED, e);
         }
     }
 
@@ -105,9 +111,9 @@ public class UserServiceImpl implements UserService {
     @Override
     public UpdateProfileResponse updateInfo(UpdateProfileUserRequest updateProfileUserRequest, String userId) {
         User user = userRepository.findById(userId).orElseThrow(
-                () -> new RuntimeException("User Not Found"));
+                () -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
         if (!updateProfileUserRequest.isValidUpdate()) {
-            throw new RuntimeException("Provide at least one non-blank profile field");
+            throw new BadRequestException(ErrorCode.PROVIDE_AT_LEAST_ONE_NON_BLANK_PROFILE_FIELD);
         }
         if (updateProfileUserRequest.getFullName() != null) {
             user.setFullName(updateProfileUserRequest.getFullName());
@@ -125,18 +131,18 @@ public class UserServiceImpl implements UserService {
     public void updatePassword(ChangePasswordRequest changePasswordRequest, String userId) {
 
         User user = userRepository.findById(userId).orElseThrow(
-                () -> new RuntimeException("User not found"));
+                () -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         if (!changePasswordRequest.getNewPassword().equals(changePasswordRequest.getConfirmPassword())) {
-            throw new RuntimeException("Confirm password dont match");
+            throw new BadRequestException(ErrorCode.CONFIRM_PASSWORD_DONT_MATCH);
         }
 
         if (changePasswordRequest.getNewPassword().equals(changePasswordRequest.getOldPassword())) {
-            throw new RuntimeException("New password must be different from current password");
+            throw new BadRequestException(ErrorCode.NEW_PASSWORD_MUST_BE_DIFFERENT_FROM_CURRENT_PASSWORD);
         }
 
         if (!passwordEncoder.matches(changePasswordRequest.getOldPassword(), user.getPassword())) {
-            throw new RuntimeException("Current password is incorrect");
+            throw new UnauthorizedException(ErrorCode.CURRENT_PASSWORD_IS_INCORRECT);
         }
         user.setPassword(passwordEncoder.encode(changePasswordRequest.getNewPassword()));
     }
@@ -165,7 +171,7 @@ public class UserServiceImpl implements UserService {
     public UserProfileResponse getProfile(String userId) {
 
         User user = userRepository.findByIdWithAddresses(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         return userMapper.toUserProfileResponse(user);
     }
@@ -177,7 +183,7 @@ public class UserServiceImpl implements UserService {
             MultipartFile avatar) {
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found."));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         validateAvatar(avatar);
 
@@ -233,19 +239,19 @@ public class UserServiceImpl implements UserService {
             UpdateUserStatusRequest request) {
 
         User admin = userRepository.findById(adminId)
-                .orElseThrow(() -> new RuntimeException("Admin not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.ADMIN_NOT_FOUND));
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new NotFoundException(ErrorCode.USER_NOT_FOUND));
 
         // Không cho admin tự khóa chính mình
         if (admin.getUserId().equals(user.getUserId())) {
-            throw new RuntimeException("You cannot disable your own account.");
+            throw new ForbiddenException(ErrorCode.YOU_CANNOT_DISABLE_YOUR_OWN_ACCOUNT);
         }
 
         // Không cho khóa tài khoản ADMIN khác
         if ("ADMIN".equalsIgnoreCase(user.getRole().getName())) {
-            throw new RuntimeException("Cannot change status of another administrator.");
+            throw new ForbiddenException(ErrorCode.CANNOT_CHANGE_STATUS_OF_ANOTHER_ADMINISTRATOR);
         }
 
         user.setEnabled(request.isEnabled());
