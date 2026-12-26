@@ -1,40 +1,57 @@
+# Copy values into your local environment / .env file (do NOT commit real secrets).
+# Used as the single reference for backend configuration variables.
+
 spring.application.name=tech-shop
+server.port=${SERVER_PORT:8080}
+server.servlet.context-path=/api
 
-# SERVER CONFIG
-server.port=8080
-
-# DATABASE CONFIG (MySQL)
-spring.datasource.url=<URL> vd: jdbc:mysql://localhost:3306/techshop?useSSL=false&serverTimezone=UTC
-spring.datasource.username= <username>
-spring.datasource.password= <password>
-
-# Driver
+# DATABASE (MySQL)
+spring.datasource.url=${DB_URL:jdbc:mysql://localhost:3306/techshop?useSSL=false&serverTimezone=Asia/Ho_Chi_Minh}
+spring.datasource.username=${DB_USERNAME:root}
+spring.datasource.password=${DB_PASSWORD:}
 spring.datasource.driver-class-name=com.mysql.cj.jdbc.Driver
 
-# JPA / HIBERNATE CONFIG
-spring.jpa.hibernate.ddl-auto=validate
-spring.jpa.show-sql=true
-spring.jpa.properties.hibernate.format_sql=true
-
-# Dialect 
+# JPA / HIBERNATE
+spring.jpa.hibernate.ddl-auto=${JPA_DDL_AUTO:validate}
+spring.jpa.show-sql=${JPA_SHOW_SQL:false}
+spring.jpa.properties.hibernate.format_sql=${JPA_FORMAT_SQL:false}
 spring.jpa.database-platform=org.hibernate.dialect.MySQLDialect
 
-# LOGGING SQL
-logging.level.org.hibernate.SQL=DEBUG
-logging.level.org.hibernate.type.descriptor.sql.BasicBinder=TRACE
+# JWT
+jwt.secret=${JWT_SECRET:replace-with-strong-secret-at-least-32-chars}
+jwt.expiration=${JWT_EXPIRATION_MS:3600000}
 
-# JWT CONFIG
-jwt.secret = secret_token (điền secret token của bạn)
-jwt.expiration=3600000
+# APP URLs
+app.baseurl=${APP_BASE_URL:http://localhost:8080}
+app.frontend-url=${APP_FRONTEND_URL:http://localhost:5173}
 
+# SWAGGER
+springdoc.api-docs.enabled=${SWAGGER_ENABLED:true}
+springdoc.swagger-ui.enabled=${SWAGGER_ENABLED:true}
 
-#BaseUrl
-app.baseurl=http://localhost:8080
+# FILE UPLOAD
+spring.servlet.multipart.max-file-size=${MAX_FILE_SIZE:10MB}
+spring.servlet.multipart.max-request-size=${MAX_REQUEST_SIZE:10MB}
 
-# SWAGGER CONFIG
-springdoc.api-docs.enabled=true
-springdoc.swagger-ui.enabled=true
+# SHIPPING WEBHOOK (Task 32 - HMAC-SHA256 verification secret)
+shipping.webhook.secret=${SHIPPING_WEBHOOK_SECRET:replace-with-shipping-webhook-secret}
 
-# FILE UPLOAD 
-spring.servlet.multipart.max-file-size=10MB
-spring.servlet.multipart.max-request-size=10MB
+# TRANSACTIONAL EMAIL (Task 36 - Gmail SMTP with 2FA App Password)
+app.mail.enabled=${MAIL_ENABLED:false}
+app.mail.from=${MAIL_FROM:your-email@gmail.com}
+spring.mail.host=${MAIL_HOST:smtp.gmail.com}
+spring.mail.port=${MAIL_PORT:587}
+spring.mail.username=${MAIL_USERNAME:your-email@gmail.com}
+spring.mail.password=${MAIL_PASSWORD:your-16-char-google-app-password}
+spring.mail.properties.mail.smtp.auth=true
+spring.mail.properties.mail.smtp.starttls.enable=true
+spring.mail.properties.mail.smtp.connectiontimeout=5000
+spring.mail.properties.mail.smtp.timeout=5000
+spring.mail.properties.mail.smtp.writetimeout=5000
+
+# PAYMENT (VNPay sandbox currently paused - configure new provider credentials later)
+vnpay.tmn-code=${VNPAY_TMN_CODE:}
+vnpay.hash-secret=${VNPAY_HASH_SECRET:}
+vnpay.pay-url=${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+vnpay.return-url=${VNPAY_RETURN_URL:http://localhost:8080/api/payment/vnpay/return}
+vnpay.ipn-url=${VNPAY_IPN_URL:http://localhost:8080/api/payment/vnpay/ipn}
