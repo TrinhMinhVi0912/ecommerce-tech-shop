@@ -101,4 +101,33 @@ public interface ProductRepository extends JpaRepository<Product, Integer>, JpaS
                         Integer productId);
 
         long countByIsActiveTrue();
+
+        @Query("""
+                        SELECT p.productId AS productId, p.name AS name, p.basePrice AS basePrice
+                        FROM Product p
+                        WHERE p.isActive = true
+                        ORDER BY p.productId DESC
+                        """)
+        java.util.List<ProductSearchRow> findActiveForSearch();
+
+        @Query("""
+                        SELECT p FROM Product p
+                        WHERE p.isActive = true
+                          AND EXISTS (
+                              SELECT 1 FROM ProductVariant pv
+                              WHERE pv.product = p
+                                AND pv.isActive = true
+                                AND pv.stock > 0
+                          )
+                        ORDER BY p.productId DESC
+                        """)
+        java.util.List<Product> findActiveInStockProducts();
+
+        interface ProductSearchRow {
+                Integer getProductId();
+
+                String getName();
+
+                BigDecimal getBasePrice();
+        }
 }

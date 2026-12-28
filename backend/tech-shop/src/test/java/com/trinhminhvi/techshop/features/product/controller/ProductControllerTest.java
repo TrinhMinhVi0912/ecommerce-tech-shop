@@ -31,6 +31,7 @@ import com.trinhminhvi.techshop.features.product.dto.response.ProductDetailForAd
 import com.trinhminhvi.techshop.features.product.dto.response.ProductDetailResponse;
 import com.trinhminhvi.techshop.features.product.dto.response.ProductForAdminResponse;
 import com.trinhminhvi.techshop.features.product.dto.response.ProductResponse;
+import com.trinhminhvi.techshop.features.product.search.ProductSearchService;
 import com.trinhminhvi.techshop.features.product.service.ProductService;
 
 class ProductControllerTest {
@@ -46,12 +47,14 @@ class ProductControllerTest {
         validatorFactory.close();
     }
     private ProductService service;
+    private ProductSearchService searchService;
     private MockMvc mvc;
 
     @BeforeEach
     void setUp() {
         service = mock(ProductService.class);
-        mvc = MockMvcBuilders.standaloneSetup(new ProductUserController(service),
+        searchService = mock(ProductSearchService.class);
+        mvc = MockMvcBuilders.standaloneSetup(new ProductUserController(service, searchService),
                 new ProductAdminController(service, new ObjectMapper(), validatorFactory.getValidator()))
                 .setControllerAdvice(new GlobalExceptionHandler()).build();
     }

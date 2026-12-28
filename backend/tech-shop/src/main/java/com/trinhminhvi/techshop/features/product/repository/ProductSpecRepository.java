@@ -23,4 +23,27 @@ public interface ProductSpecRepository extends JpaRepository<ProductSpec, Intege
     @Modifying
     @Query("DELETE FROM ProductSpec ps WHERE ps.product = :product")
     void deleteAllByProduct(@Param("product") Product product);
+
+    @Query("""
+            SELECT ps.specKey AS specKey,
+                   MIN(ps.specValue) AS specValue,
+                   ps.normalizedValue AS normalizedValue,
+                   COUNT(DISTINCT ps.product.productId) AS productCount
+            FROM ProductSpec ps
+            WHERE ps.product.isActive = true
+              AND (:categoryIds IS NULL OR ps.product.category.categoryId IN :categoryIds)
+            GROUP BY ps.specKey, ps.normalizedValue
+            ORDER BY ps.specKey ASC, COUNT(DISTINCT ps.product.productId) DESC, ps.normalizedValue ASC
+            """)
+    List<SpecFacetRow> findActiveSpecFacets(@Param("categoryIds") Collection<Integer> categoryIds);
+
+    interface SpecFacetRow {
+        String getSpecKey();
+
+        String getSpecValue();
+
+        String getNormalizedValue();
+
+        long getProductCount();
+    }
 }
