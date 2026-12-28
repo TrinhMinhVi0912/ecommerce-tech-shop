@@ -84,7 +84,8 @@ public class SecurityConfig {
                                 "/addresses/**",
                                 "/cart/**",
                                 "/orders/**",
-                                "/wishlist/**")
+                                "/wishlist/**",
+                                "/loyalty/**")
                         .hasAnyRole("USER", "ADMIN")
 
                         // Các endpoint còn lại
