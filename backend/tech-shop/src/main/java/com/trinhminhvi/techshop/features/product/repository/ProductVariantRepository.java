@@ -49,4 +49,14 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
             WHERE pv.variantId IN :ids
             """)
     List<ProductVariant> findAllByIdWithAttributes(@Param("ids") List<Integer> ids);
+
+    @Query("""
+            SELECT DISTINCT pv
+            FROM ProductVariant pv
+            LEFT JOIN FETCH pv.variantAttributes va
+            LEFT JOIN FETCH va.attrValue av
+            LEFT JOIN FETCH av.attribute
+            WHERE pv.product.productId IN :productIds AND pv.isActive = true
+            """)
+    List<ProductVariant> findAllByProductIdsWithAttributes(@Param("productIds") List<Integer> productIds);
 }

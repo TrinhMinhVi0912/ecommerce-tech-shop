@@ -15,6 +15,8 @@ import lombok.Setter;
 @AllArgsConstructor
 public class CompareProductResponse {
 
+    private List<String> specKeys;
+
     private List<CompareItemResponse> products;
 
 }

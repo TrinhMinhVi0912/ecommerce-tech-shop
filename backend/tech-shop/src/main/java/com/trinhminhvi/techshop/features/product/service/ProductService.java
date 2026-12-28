@@ -29,6 +29,8 @@ public interface ProductService {
 
     public CompareProductResponse compareProducts(Integer productId1, Integer productId2);
 
+    public CompareProductResponse compareProducts(List<Integer> productIds);
+
     public ProductDetailForAdminResponse createProduct(CreateProductRequest request, List<MultipartFile> images);
 
     public ProductDetailForAdminResponse updateProduct(Integer productId, UpdateProductRequest request, List<MultipartFile> newImages);

@@ -2,6 +2,7 @@ package com.trinhminhvi.techshop.features.product.dto.response;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 
 import com.trinhminhvi.techshop.features.brand.dto.response.BrandResponse;
 import com.trinhminhvi.techshop.features.category.dto.response.CategoryResponse;
@@ -34,5 +35,9 @@ public class CompareItemResponse {
     private String thumbnailImagePath;
 
     private List<ProductVariantResponse> variants;
+
+    private List<ProductSpecResponse> specs;
+
+    private Map<String, String> specValues;
 
 }

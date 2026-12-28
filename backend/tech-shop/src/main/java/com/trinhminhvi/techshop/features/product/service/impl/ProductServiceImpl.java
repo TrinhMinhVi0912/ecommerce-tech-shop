@@ -115,55 +115,6 @@ public class ProductServiceImpl implements ProductService {
 
         private static final String UPLOAD_DIR = "backend/tech-shop/src/main/resources/static/images/products";
 
-        // Helper cho so sánh sản phẩm
-        private CompareItemResponse buildCompareItem(Product product) {
-
-                List<ProductVariant> variants = productVariantRepository
-                                .findAllByProductWithAttributes(product);
-
-                List<ProductImage> images = productImageRepository
-                                .findAllByProduct(product);
-
-                String thumbnail = images.stream()
-                                .filter(ProductImage::isThumbnail)
-                                .map(ProductImage::getImagePath)
-                                .findFirst()
-                                .orElse("/images/products/default.jpg");
-
-                return CompareItemResponse.builder()
-                                .productId(product.getProductId())
-                                .name(product.getName())
-                                .description(product.getDescription())
-                                .basePrice(product.getBasePrice())
-                                .brandResponse(brandMapper.toBrandResponse(product.getBrand()))
-                                .categoryResponse(categoryMapper.toCategoryResponse(product.getCategory()))
-                                .thumbnailImagePath(thumbnail)
-
-                                .variants(
-                                                variants.stream().map(v -> {
-
-                                                        ProductVariantResponse response = productVariantMapper
-                                                                        .toProductVariantResponse(v);
-
-                                                        response.setAttributes(
-                                                                        v.getVariantAttributes().stream()
-                                                                                        .map(va -> AttriubutesValueResponse
-                                                                                                        .builder()
-                                                                                                        .name(va.getAttrValue()
-                                                                                                                        .getAttribute()
-                                                                                                                        .getName())
-                                                                                                        .value(va.getAttrValue()
-                                                                                                                        .getValue())
-                                                                                                        .build())
-                                                                                        .toList());
-
-                                                        return response;
-
-                                                }).toList())
-
-                                .build();
-        }
-
         // Helper dành cho thêm sản phẩm
 
         // Validate các thông tin requset tạo sản phẩm
@@ -1231,32 +1182,130 @@ public class ProductServiceImpl implements ProductService {
 
         }
 
+        private static final int MIN_COMPARE_PRODUCTS = 2;
+        private static final int MAX_COMPARE_PRODUCTS = 4;
+        private static final String MISSING_SPEC_LABEL = "Không có dữ liệu";
+
         @Override
         @Transactional(readOnly = true)
         public CompareProductResponse compareProducts(
                         Integer productId1,
                         Integer productId2) {
 
+                if (productId1 == null || productId2 == null) {
+                        throw new BadRequestException(ErrorCode.COMPARE_PRODUCT_COUNT_INVALID);
+                }
                 if (productId1.equals(productId2)) {
                         throw new ConflictException(ErrorCode.CANNOT_COMPARE_THE_SAME_PRODUCT);
                 }
 
-                Product product1 = productRepository.findById(productId1)
-                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
+                return compareProducts(List.of(productId1, productId2));
+        }
 
-                Product product2 = productRepository.findById(productId2)
-                                .orElseThrow(() -> new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND));
-
-                if (!product1.getCategory().getCategoryId()
-                                .equals(product2.getCategory().getCategoryId())) {
-
-                        throw new ConflictException(ErrorCode.PRODUCTS_MUST_BELONG_TO_THE_SAME_CATEGORY);
+        @Override
+        @Transactional(readOnly = true)
+        public CompareProductResponse compareProducts(List<Integer> productIds) {
+                if (productIds == null
+                                || productIds.size() < MIN_COMPARE_PRODUCTS
+                                || productIds.size() > MAX_COMPARE_PRODUCTS) {
+                        throw new BadRequestException(ErrorCode.COMPARE_PRODUCT_COUNT_INVALID);
                 }
 
+                Set<Integer> seenIds = new HashSet<>();
+                for (Integer id : productIds) {
+                        if (id == null) {
+                                throw new BadRequestException(ErrorCode.COMPARE_PRODUCT_COUNT_INVALID);
+                        }
+                        if (!seenIds.add(id)) {
+                                throw new BadRequestException(ErrorCode.DUPLICATE_COMPARE_PRODUCT_ID);
+                        }
+                }
+
+                List<Product> foundProducts = productRepository.findAllById(productIds);
+                Map<Integer, Product> productMap = foundProducts.stream()
+                                .collect(Collectors.toMap(Product::getProductId, Function.identity()));
+
+                List<Product> orderedProducts = new ArrayList<>(productIds.size());
+                for (Integer id : productIds) {
+                        Product product = productMap.get(id);
+                        if (product == null) {
+                                throw new NotFoundException(ErrorCode.PRODUCT_NOT_FOUND);
+                        }
+                        orderedProducts.add(product);
+                }
+
+                Integer baseCategoryId = orderedProducts.get(0).getCategory().getCategoryId();
+                for (int i = 1; i < orderedProducts.size(); i++) {
+                        if (!baseCategoryId.equals(orderedProducts.get(i).getCategory().getCategoryId())) {
+                                throw new ConflictException(ErrorCode.PRODUCTS_MUST_BELONG_TO_THE_SAME_CATEGORY);
+                        }
+                }
+
+                // Batch load thumbnails, variants (with attributes), and normalized specs
+                Map<Integer, String> thumbnails = getPageThumbnails(orderedProducts);
+
+                List<ProductVariant> allVariants = productVariantRepository.findAllByProductIdsWithAttributes(productIds);
+                Map<Integer, List<ProductVariant>> variantsByProductId = new HashMap<>();
+                for (ProductVariant variant : allVariants) {
+                        variantsByProductId
+                                        .computeIfAbsent(variant.getProduct().getProductId(), ignored -> new ArrayList<>())
+                                        .add(variant);
+                }
+
+                List<ProductSpec> allSpecs = productSpecRepository.findAllByProductIds(productIds);
+                Map<Integer, List<ProductSpec>> specsByProductId = new HashMap<>();
+                Set<String> unionSpecKeys = new java.util.TreeSet<>();
+                for (ProductSpec spec : allSpecs) {
+                        specsByProductId
+                                        .computeIfAbsent(spec.getProduct().getProductId(), ignored -> new ArrayList<>())
+                                        .add(spec);
+                        unionSpecKeys.add(spec.getSpecKey());
+                }
+
+                List<String> orderedSpecKeys = new ArrayList<>(unionSpecKeys);
+
+                List<CompareItemResponse> items = orderedProducts.stream()
+                                .map(product -> {
+                                        Integer pid = product.getProductId();
+                                        List<ProductVariant> variants = variantsByProductId.getOrDefault(pid, List.of());
+                                        List<ProductSpec> specs = specsByProductId.getOrDefault(pid, List.of());
+
+                                        Map<String, List<String>> groupedValues = new java.util.LinkedHashMap<>();
+                                        for (ProductSpec spec : specs) {
+                                                groupedValues
+                                                                .computeIfAbsent(spec.getSpecKey(), ignored -> new ArrayList<>())
+                                                                .add(spec.getSpecValue());
+                                        }
+
+                                        Map<String, String> specValues = new java.util.LinkedHashMap<>();
+                                        for (String key : orderedSpecKeys) {
+                                                List<String> vals = groupedValues.get(key);
+                                                specValues.put(
+                                                                key,
+                                                                (vals == null || vals.isEmpty())
+                                                                                ? MISSING_SPEC_LABEL
+                                                                                : String.join(", ", vals)
+                                                );
+                                        }
+
+                                        return CompareItemResponse.builder()
+                                                        .productId(pid)
+                                                        .name(product.getName())
+                                                        .description(product.getDescription())
+                                                        .basePrice(product.getBasePrice())
+                                                        .brandResponse(brandMapper.toBrandResponse(product.getBrand()))
+                                                        .categoryResponse(categoryMapper.toCategoryResponse(product.getCategory()))
+                                                        .thumbnailImagePath(thumbnails.getOrDefault(pid, "/images/products/default.jpg"))
+                                                        .variants(buildVariantResponses(variants))
+                                                        .specs(buildSpecResponses(specs))
+                                                        .specValues(specValues)
+                                                        .build();
+                                })
+                                .toList();
+
                 return CompareProductResponse.builder()
-                                .products(List.of(
-                                                buildCompareItem(product1),
-                                                buildCompareItem(product2)))
+                                .specKeys(orderedSpecKeys)
+                                .products(items)
                                 .build();
         }
 
